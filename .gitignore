@@ -1,0 +1,21 @@
+# Frontend
+node_modules/
+dist/
+
+# Backend
+__pycache__/
+*.pyc
+.venv/
+
+# Environment variables
+.env
+.env.*
+
+# Database and uploaded files
+*.db
+uploads/
+
+# Editor and operating system
+.vscode/
+.DS_Store
+Thumbs.db
