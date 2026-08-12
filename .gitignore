@@ -10,6 +10,7 @@ __pycache__/
 # Environment variables
 .env
 .env.*
+!.env.example
 
 # Database and uploaded files
 *.db

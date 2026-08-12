@@ -4,7 +4,7 @@ function App() {
   const [backendStatus, setBackendStatus] = useState('Đang kiểm tra...')
 
   useEffect(() => {
-    fetch('http://127.0.0.1:8000/health')
+    fetch(`${import.meta.env.VITE_API_URL}/health`)
       .then((response) => {
         if (!response.ok) {
           throw new Error('Backend trả về lỗi')
