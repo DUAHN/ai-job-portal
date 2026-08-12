@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import './App.css'
 
 function App() {
   const [backendStatus, setBackendStatus] = useState('Đang kiểm tra...')
@@ -22,9 +21,15 @@ function App() {
   }, [])
 
   return (
-    <main>
-      <h1>AI Job Portal</h1>
-      <p>Trạng thái backend: {backendStatus}</p>
+    <main className="min-h-screen bg-slate-100 p-8">
+      <div className="mx-auto max-w-xl rounded-xl bg-white p-8 shadow-lg">
+        <h1 className="text-3xl font-bold text-blue-700">
+          AI Job Portal
+        </h1>
+        <p className="mt-4 text-slate-600">
+          Trạng thái backend: {backendStatus}
+        </p>
+      </div>
     </main>
   )
 }
