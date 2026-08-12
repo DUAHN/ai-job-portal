@@ -6,6 +6,7 @@ dist/
 __pycache__/
 *.pyc
 .venv/
+backend/job_portal.db
 
 # Environment variables
 .env
