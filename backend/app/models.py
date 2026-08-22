@@ -1,7 +1,15 @@
 from datetime import datetime, timezone
 from enum import Enum
-
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    JSON,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -89,3 +97,168 @@ class EmployerProfile(Base):
     website: Mapped[str | None] = mapped_column(String(255))
     location: Mapped[str | None] = mapped_column(String(150))
     description: Mapped[str | None] = mapped_column(Text)
+
+# Thông tin việc làm do nhà tuyển dụng đăng.
+class Job(Base):
+    __tablename__ = "jobs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    # Liên kết công việc với hồ sơ nhà tuyển dụng.
+    employer_profile_id: Mapped[int] = mapped_column(
+        ForeignKey("employer_profiles.id"),
+        nullable=False,
+    )
+
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    requirements: Mapped[str] = mapped_column(Text, nullable=False)
+    location: Mapped[str | None] = mapped_column(String(150))
+    employment_type: Mapped[str | None] = mapped_column(String(50))
+
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        nullable=False,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+# File CV và nội dung văn bản được đọc từ PDF.
+class CV(Base):
+    __tablename__ = "cvs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    # Mỗi CV thuộc về một hồ sơ ứng viên.
+    candidate_profile_id: Mapped[int] = mapped_column(
+        ForeignKey("candidate_profiles.id"),
+        nullable=False,
+    )
+
+    original_filename: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+    )
+
+    # Chỉ lưu đường dẫn; file PDF thực tế sẽ nằm trong thư mục uploads.
+    file_path: Mapped[str] = mapped_column(
+        String(500),
+        nullable=False,
+    )
+
+    # Văn bản thô được PyMuPDF đọc từ PDF.
+    extracted_text: Mapped[str | None] = mapped_column(Text)
+
+    processing_status: Mapped[str] = mapped_column(
+        String(30),
+        default="pending",
+        nullable=False,
+    )
+
+    uploaded_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+# Dữ liệu có cấu trúc được NLP/LLM trích xuất từ CV.
+class CVExtraction(Base):
+    __tablename__ = "cv_extractions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    # Mỗi CV có một kết quả trích xuất mới nhất.
+    cv_id: Mapped[int] = mapped_column(
+        ForeignKey("cvs.id"),
+        unique=True,
+        nullable=False,
+    )
+
+    skills: Mapped[list[str]] = mapped_column(
+        JSON,
+        default=list,
+        nullable=False,
+    )
+
+    education: Mapped[list[dict[str, str]]] = mapped_column(
+        JSON,
+        default=list,
+        nullable=False,
+    )
+
+    experience: Mapped[list[dict[str, str]]] = mapped_column(
+        JSON,
+        default=list,
+        nullable=False,
+    )
+
+    professional_summary: Mapped[str | None] = mapped_column(Text)
+    model_name: Mapped[str | None] = mapped_column(String(150))
+
+    extracted_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+# Kết quả đánh giá mức độ phù hợp giữa một CV và một công việc.
+class JobMatch(Base):
+    __tablename__ = "job_matches"
+    __table_args__ = (
+        UniqueConstraint(
+            "cv_id",
+            "job_id",
+            name="uq_job_matches_cv_job",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    cv_id: Mapped[int] = mapped_column(
+        ForeignKey("cvs.id"),
+        nullable=False,
+    )
+
+    job_id: Mapped[int] = mapped_column(
+        ForeignKey("jobs.id"),
+        nullable=False,
+    )
+
+    # Các điểm số nằm trong khoảng từ 0 đến 100.
+    semantic_score: Mapped[float] = mapped_column(
+        Float,
+        nullable=False,
+    )
+    skill_score: Mapped[float] = mapped_column(
+        Float,
+        nullable=False,
+    )
+    overall_score: Mapped[float] = mapped_column(
+        Float,
+        nullable=False,
+    )
+
+    matched_skills: Mapped[list[str]] = mapped_column(
+        JSON,
+        default=list,
+        nullable=False,
+    )
+    missing_skills: Mapped[list[str]] = mapped_column(
+        JSON,
+        default=list,
+        nullable=False,
+    )
+
+    explanation: Mapped[str | None] = mapped_column(Text)
+    model_name: Mapped[str | None] = mapped_column(String(150))
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
