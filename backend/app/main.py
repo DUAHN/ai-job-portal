@@ -1,10 +1,28 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.database import create_database_tables
+from app.routers.auth import router as auth_router
+
+
+# Tạo các bảng còn thiếu khi backend khởi động.
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    create_database_tables()
+    yield
+
+
 app = FastAPI(
-    title="AI Job Portal API",
-    description="Backend API cho website tuyển dụng tích hợp AI",
-    version="0.1.0",
+    title="CV Job Matching API",
+    description=(
+        "Backend API cho hệ thống đánh giá CV "
+        "và đề xuất việc làm phù hợp"
+    ),
+    version="0.2.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -15,11 +33,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_router)
+
 
 @app.get("/")
 def read_root():
     return {
-        "message": "AI Job Portal API is running",
+        "message": "CV Job Matching API is running",
     }
 
 
