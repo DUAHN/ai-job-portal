@@ -5,9 +5,19 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.dependencies import get_current_user
 from app.models import User
-from app.schemas import UserRegister, UserResponse
-from app.security import hash_password
+from app.schemas import (
+    TokenResponse,
+    UserLogin,
+    UserRegister,
+    UserResponse,
+)
+from app.security import (
+    create_access_token,
+    hash_password,
+    verify_password,
+)
 
 
 router = APIRouter(
@@ -49,3 +59,50 @@ def register_user(
     database_session.refresh(new_user)
 
     return new_user
+
+
+# Kiểm tra email và mật khẩu, sau đó trả về JWT.
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+)
+def login(
+    login_data: UserLogin,
+    database_session: Annotated[Session, Depends(get_db)],
+) -> TokenResponse:
+    normalized_email = str(login_data.email).lower()
+
+    user = database_session.scalar(
+        select(User).where(User.email == normalized_email)
+    )
+
+    if not user or not verify_password(
+        login_data.password,
+        user.hashed_password,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Email hoặc mật khẩu không đúng",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tài khoản đã bị khóa",
+        )
+
+    access_token = create_access_token(str(user.id))
+
+    return TokenResponse(access_token=access_token)
+
+
+# Trả về thông tin an toàn của tài khoản đang đăng nhập.
+@router.get(
+    "/me",
+    response_model=UserResponse,
+)
+def read_current_user(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    return current_user
