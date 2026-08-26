@@ -132,27 +132,7 @@ Các bảng đã được thiết kế:
 
 Các bảng ứng tuyển, việc làm yêu thích và dữ liệu quản trị sẽ được bổ sung khi phát triển chức năng tương ứng.
 
-## 9. Trạng thái hiện tại
-
-### Tuần 1 — Đã hoàn thành
-
-- Khởi tạo Git repository và đồng bộ lên GitHub private repository.
-- Tạo cấu trúc `frontend`, `backend` và `docs`.
-- React kết nối thành công với API kiểm tra sức khỏe của FastAPI.
-- Cấu hình CORS, Tailwind CSS và biến môi trường frontend.
-- Kiểm tra frontend bằng lint và production build.
-- Viết hướng dẫn chạy local trong README.
-
-### Tuần 2 — Đang thực hiện
-
-- Tạo nhánh `database-auth`.
-- Cấu hình SQLite và SQLAlchemy.
-- Tạo nền tảng dữ liệu cho ba vai trò.
-- Mở rộng dữ liệu cho việc làm, CV, kết quả trích xuất và kết quả so khớp.
-- Kiểm tra thành công bảy bảng SQLite.
-- Tiếp tục chuẩn bị mã hóa mật khẩu, đăng ký, đăng nhập và phân quyền.
-
-## 10. Phạm vi hiện tại
+## 9. Phạm vi hiện tại
 
 Ưu tiên hoàn thiện sản phẩm ổn định trên máy local.
 
@@ -170,7 +150,7 @@ Chưa thực hiện:
 - Web scraping.
 - Huấn luyện mô hình AI riêng.
 
-## 11. Tiêu chí hoàn thành
+## 10. Tiêu chí hoàn thành
 
 Website được xem là hoàn thành khi:
 
@@ -184,7 +164,7 @@ Website được xem là hoàn thành khi:
 8. Admin quản lý được tài khoản, doanh nghiệp và việc làm.
 9. Các luồng chính hoạt động ổn định trên máy local và giao diện thích ứng với laptop, điện thoại.
 
-## 12. Nguyên tắc phát triển
+## 11. Nguyên tắc phát triển
 
 - Hoàn thiện luồng sản phẩm trước khi tối ưu hoặc huấn luyện AI.
 - Không lưu mật khẩu dạng văn bản thuần túy.

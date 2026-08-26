@@ -1,0 +1,99 @@
+import os
+
+# Khóa này chỉ dùng trong môi trường kiểm thử.
+os.environ.setdefault(
+    "SECRET_KEY",
+    "test-secret-key-not-for-production",
+)
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+from app.main import app
+
+
+# Database SQLite tạm chỉ tồn tại trong bộ nhớ khi chạy test.
+test_engine = create_engine(
+    "sqlite://",
+    connect_args={"check_same_thread": False},
+    poolclass=StaticPool,
+)
+
+TestingSessionLocal = sessionmaker(
+    autocommit=False,
+    autoflush=False,
+    bind=test_engine,
+)
+
+Base.metadata.create_all(bind=test_engine)
+
+
+# Thay database thật bằng database kiểm thử.
+def override_get_db():
+    database_session = TestingSessionLocal()
+
+    try:
+        yield database_session
+    finally:
+        database_session.close()
+
+
+app.dependency_overrides[get_db] = override_get_db
+
+client = TestClient(app)
+
+
+def test_authentication_flow():
+    registration_data = {
+        "email": "test-candidate@example.com",
+        "password": "Password123!",
+        "role": "candidate",
+    }
+
+    register_response = client.post(
+        "/auth/register",
+        json=registration_data,
+    )
+    assert register_response.status_code == 201
+    assert "hashed_password" not in register_response.json()
+
+    duplicate_response = client.post(
+        "/auth/register",
+        json=registration_data,
+    )
+    assert duplicate_response.status_code == 409
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": registration_data["email"],
+            "password": registration_data["password"],
+        },
+    )
+    assert login_response.status_code == 200
+
+    access_token = login_response.json()["access_token"]
+
+    current_user_response = client.get(
+        "/auth/me",
+        headers={
+            "Authorization": f"Bearer {access_token}",
+        },
+    )
+    assert current_user_response.status_code == 200
+    assert (
+        current_user_response.json()["email"]
+        == registration_data["email"]
+    )
+
+    wrong_password_response = client.post(
+        "/auth/login",
+        json={
+            "email": registration_data["email"],
+            "password": "WrongPass123!",
+        },
+    )
+    assert wrong_password_response.status_code == 401
