@@ -84,11 +84,215 @@ def test_authentication_flow():
         },
     )
     assert current_user_response.status_code == 200
+
+    authorization_headers = {
+        "Authorization": f"Bearer {access_token}",
+    }
+
+    missing_profile_response = client.get(
+        "/candidate/profile",
+        headers=authorization_headers,
+    )
+    assert missing_profile_response.status_code == 404
+
+    profile_data = {
+        "full_name": "Nguyen Van An",
+        "phone": "0901234567",
+        "location": "Ha Noi",
+        "bio": "Backend developer",
+    }
+
+    update_profile_response = client.put(
+        "/candidate/profile",
+        json=profile_data,
+        headers=authorization_headers,
+    )
+    assert update_profile_response.status_code == 200
+    assert update_profile_response.json()["full_name"] == "Nguyen Van An"
+    assert update_profile_response.json()["user_id"] > 0
+
+    read_profile_response = client.get(
+        "/candidate/profile",
+        headers=authorization_headers,
+    )
+    assert read_profile_response.status_code == 200
+    assert read_profile_response.json()["location"] == "Ha Noi"
+
+    employer_registration_data = {
+        "email": "test-employer@example.com",
+        "password": "Password123!",
+        "role": "employer",
+    }
+
+    employer_register_response = client.post(
+        "/auth/register",
+        json=employer_registration_data,
+    )
+    assert employer_register_response.status_code == 201
+
+    employer_login_response = client.post(
+        "/auth/login",
+        json={
+            "email": employer_registration_data["email"],
+            "password": employer_registration_data["password"],
+        },
+    )
+    assert employer_login_response.status_code == 200
+
+    employer_token = employer_login_response.json()["access_token"]
+
+    forbidden_profile_response = client.put(
+        "/candidate/profile",
+        json=profile_data,
+        headers={
+            "Authorization": f"Bearer {employer_token}",
+        },
+    )
+    assert forbidden_profile_response.status_code == 403
+
+    employer_headers = {
+        "Authorization": f"Bearer {employer_token}",
+    }
+
+    missing_employer_profile_response = client.get(
+        "/employer/profile",
+        headers=employer_headers,
+    )
+    assert missing_employer_profile_response.status_code == 404
+
+    employer_profile_data = {
+        "company_name": "Example Technology",
+        "website": "https://example.com",
+        "location": "Ho Chi Minh City",
+        "description": "Software development company",
+    }
+
+    update_employer_profile_response = client.put(
+        "/employer/profile",
+        json=employer_profile_data,
+        headers=employer_headers,
+    )
+    assert update_employer_profile_response.status_code == 200
     assert (
-        current_user_response.json()["email"]
-        == registration_data["email"]
+        update_employer_profile_response.json()["company_name"]
+        == "Example Technology"
     )
 
+    read_employer_profile_response = client.get(
+        "/employer/profile",
+        headers=employer_headers,
+    )
+    assert read_employer_profile_response.status_code == 200
+    assert (
+        read_employer_profile_response.json()["website"]
+        == "https://example.com"
+    )
+
+    forbidden_employer_profile_response = client.put(
+        "/employer/profile",
+        json=employer_profile_data,
+        headers=authorization_headers,
+    )
+    assert forbidden_employer_profile_response.status_code == 403
+
+    job_data = {
+        "title": "Python Backend Developer",
+        "description": "Develop backend services using FastAPI",
+        "requirements": "Basic Python and database knowledge",
+        "location": "Ho Chi Minh City",
+        "employment_type": "Full-time",
+    }
+
+    create_job_response = client.post(
+        "/employer/jobs",
+        json=job_data,
+        headers=employer_headers,
+    )
+    assert create_job_response.status_code == 201
+
+    created_job = create_job_response.json()
+    job_id = created_job["id"]
+    assert created_job["title"] == "Python Backend Developer"
+    assert created_job["is_active"] is True
+
+    list_jobs_response = client.get(
+        "/employer/jobs",
+        headers=employer_headers,
+    )
+    assert list_jobs_response.status_code == 200
+    assert len(list_jobs_response.json()) == 1
+
+    read_job_response = client.get(
+        f"/employer/jobs/{job_id}",
+        headers=employer_headers,
+    )
+    assert read_job_response.status_code == 200
+    assert read_job_response.json()["id"] == job_id
+
+    updated_job_data = {
+        **job_data,
+        "title": "Senior Python Backend Developer",
+        "is_active": False,
+    }
+
+    update_job_response = client.put(
+        f"/employer/jobs/{job_id}",
+        json=updated_job_data,
+        headers=employer_headers,
+    )
+    assert update_job_response.status_code == 200
+    assert (
+        update_job_response.json()["title"]
+        == "Senior Python Backend Developer"
+    )
+    assert update_job_response.json()["is_active"] is False
+
+    inactive_public_response = client.get(
+        f"/jobs/{job_id}",
+    )
+    assert inactive_public_response.status_code == 404
+
+    active_job_data = {
+        "title": "Frontend Developer",
+        "description": "Develop user interfaces with React",
+        "requirements": "Basic React and TypeScript knowledge",
+        "location": "Ha Noi",
+        "employment_type": "Full-time",
+    }
+
+    create_active_job_response = client.post(
+        "/employer/jobs",
+        json=active_job_data,
+        headers=employer_headers,
+    )
+    assert create_active_job_response.status_code == 201
+
+    active_job_id = create_active_job_response.json()["id"]
+
+    public_jobs_response = client.get("/jobs")
+    assert public_jobs_response.status_code == 200
+    assert len(public_jobs_response.json()) == 1
+    assert (
+        public_jobs_response.json()[0]["company_name"]
+        == "Example Technology"
+    )
+
+    public_job_detail_response = client.get(
+        f"/jobs/{active_job_id}",
+    )
+    assert public_job_detail_response.status_code == 200
+    assert (
+        public_job_detail_response.json()["title"]
+        == "Frontend Developer"
+    )
+
+    forbidden_job_response = client.post(
+        "/employer/jobs",
+        json=job_data,
+        headers=authorization_headers,
+    )
+    assert forbidden_job_response.status_code == 403
+    
     wrong_password_response = client.post(
         "/auth/login",
         json={

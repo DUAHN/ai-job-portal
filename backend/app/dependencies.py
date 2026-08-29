@@ -6,7 +6,7 @@ from jwt.exceptions import InvalidTokenError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import User
+from app.models import User, UserRole
 from app.security import decode_access_token
 
 
@@ -39,3 +39,24 @@ def get_current_user(
         raise authentication_error
 
     return user
+
+# Chỉ cho phép người dùng thuộc một trong các vai trò được chỉ định.
+def require_roles(*allowed_roles: UserRole):
+    allowed_role_values = {role.value for role in allowed_roles}
+
+    def check_user_role(
+        current_user: Annotated[User, Depends(get_current_user)],
+    ) -> User:
+        if current_user.role not in allowed_role_values:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Bạn không có quyền thực hiện thao tác này",
+            )
+
+        return current_user
+
+    return check_user_role
+
+candidate_required = require_roles(UserRole.CANDIDATE)
+employer_required = require_roles(UserRole.EMPLOYER)
+admin_required = require_roles(UserRole.ADMIN)
