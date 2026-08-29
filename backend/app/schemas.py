@@ -1,5 +1,5 @@
+from datetime import datetime
 from typing import Literal
-
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
@@ -70,3 +70,31 @@ class EmployerProfileResponse(BaseModel):
     website: str | None
     location: str | None
     description: str | None
+
+# Dữ liệu dùng để tạo công việc mới.
+class JobCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1, max_length=10000)
+    requirements: str = Field(min_length=1, max_length=10000)
+    location: str | None = Field(default=None, max_length=150)
+    employment_type: str | None = Field(default=None, max_length=50)
+
+
+# Dữ liệu dùng để cập nhật toàn bộ công việc.
+class JobUpdate(JobCreate):
+    is_active: bool
+
+
+# Thông tin công việc được trả về cho frontend.
+class JobResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    employer_profile_id: int
+    title: str
+    description: str
+    requirements: str
+    location: str | None
+    employment_type: str | None
+    is_active: bool
+    created_at: datetime

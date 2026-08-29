@@ -195,6 +195,65 @@ def test_authentication_flow():
     )
     assert forbidden_employer_profile_response.status_code == 403
 
+    job_data = {
+        "title": "Python Backend Developer",
+        "description": "Develop backend services using FastAPI",
+        "requirements": "Basic Python and database knowledge",
+        "location": "Ho Chi Minh City",
+        "employment_type": "Full-time",
+    }
+
+    create_job_response = client.post(
+        "/employer/jobs",
+        json=job_data,
+        headers=employer_headers,
+    )
+    assert create_job_response.status_code == 201
+
+    created_job = create_job_response.json()
+    job_id = created_job["id"]
+    assert created_job["title"] == "Python Backend Developer"
+    assert created_job["is_active"] is True
+
+    list_jobs_response = client.get(
+        "/employer/jobs",
+        headers=employer_headers,
+    )
+    assert list_jobs_response.status_code == 200
+    assert len(list_jobs_response.json()) == 1
+
+    read_job_response = client.get(
+        f"/employer/jobs/{job_id}",
+        headers=employer_headers,
+    )
+    assert read_job_response.status_code == 200
+    assert read_job_response.json()["id"] == job_id
+
+    updated_job_data = {
+        **job_data,
+        "title": "Senior Python Backend Developer",
+        "is_active": False,
+    }
+
+    update_job_response = client.put(
+        f"/employer/jobs/{job_id}",
+        json=updated_job_data,
+        headers=employer_headers,
+    )
+    assert update_job_response.status_code == 200
+    assert (
+        update_job_response.json()["title"]
+        == "Senior Python Backend Developer"
+    )
+    assert update_job_response.json()["is_active"] is False
+
+    forbidden_job_response = client.post(
+        "/employer/jobs",
+        json=job_data,
+        headers=authorization_headers,
+    )
+    assert forbidden_job_response.status_code == 403
+    
     wrong_password_response = client.post(
         "/auth/login",
         json={
