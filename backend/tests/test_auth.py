@@ -150,6 +150,51 @@ def test_authentication_flow():
     )
     assert forbidden_profile_response.status_code == 403
 
+    employer_headers = {
+        "Authorization": f"Bearer {employer_token}",
+    }
+
+    missing_employer_profile_response = client.get(
+        "/employer/profile",
+        headers=employer_headers,
+    )
+    assert missing_employer_profile_response.status_code == 404
+
+    employer_profile_data = {
+        "company_name": "Example Technology",
+        "website": "https://example.com",
+        "location": "Ho Chi Minh City",
+        "description": "Software development company",
+    }
+
+    update_employer_profile_response = client.put(
+        "/employer/profile",
+        json=employer_profile_data,
+        headers=employer_headers,
+    )
+    assert update_employer_profile_response.status_code == 200
+    assert (
+        update_employer_profile_response.json()["company_name"]
+        == "Example Technology"
+    )
+
+    read_employer_profile_response = client.get(
+        "/employer/profile",
+        headers=employer_headers,
+    )
+    assert read_employer_profile_response.status_code == 200
+    assert (
+        read_employer_profile_response.json()["website"]
+        == "https://example.com"
+    )
+
+    forbidden_employer_profile_response = client.put(
+        "/employer/profile",
+        json=employer_profile_data,
+        headers=authorization_headers,
+    )
+    assert forbidden_employer_profile_response.status_code == 403
+
     wrong_password_response = client.post(
         "/auth/login",
         json={

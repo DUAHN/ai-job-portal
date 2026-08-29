@@ -51,3 +51,22 @@ class CandidateProfileResponse(BaseModel):
     phone: str | None
     location: str | None
     bio: str | None
+
+# Dữ liệu dùng để tạo hoặc cập nhật hồ sơ nhà tuyển dụng.
+class EmployerProfileUpdate(BaseModel):
+    company_name: str = Field(min_length=1, max_length=200)
+    website: str | None = Field(default=None, max_length=255)
+    location: str | None = Field(default=None, max_length=150)
+    description: str | None = Field(default=None, max_length=3000)
+
+
+# Hồ sơ nhà tuyển dụng được trả về cho frontend.
+class EmployerProfileResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    company_name: str
+    website: str | None
+    location: str | None
+    description: str | None
