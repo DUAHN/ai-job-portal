@@ -247,6 +247,45 @@ def test_authentication_flow():
     )
     assert update_job_response.json()["is_active"] is False
 
+    inactive_public_response = client.get(
+        f"/jobs/{job_id}",
+    )
+    assert inactive_public_response.status_code == 404
+
+    active_job_data = {
+        "title": "Frontend Developer",
+        "description": "Develop user interfaces with React",
+        "requirements": "Basic React and TypeScript knowledge",
+        "location": "Ha Noi",
+        "employment_type": "Full-time",
+    }
+
+    create_active_job_response = client.post(
+        "/employer/jobs",
+        json=active_job_data,
+        headers=employer_headers,
+    )
+    assert create_active_job_response.status_code == 201
+
+    active_job_id = create_active_job_response.json()["id"]
+
+    public_jobs_response = client.get("/jobs")
+    assert public_jobs_response.status_code == 200
+    assert len(public_jobs_response.json()) == 1
+    assert (
+        public_jobs_response.json()[0]["company_name"]
+        == "Example Technology"
+    )
+
+    public_job_detail_response = client.get(
+        f"/jobs/{active_job_id}",
+    )
+    assert public_job_detail_response.status_code == 200
+    assert (
+        public_job_detail_response.json()["title"]
+        == "Frontend Developer"
+    )
+
     forbidden_job_response = client.post(
         "/employer/jobs",
         json=job_data,

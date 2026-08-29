@@ -98,3 +98,14 @@ class JobResponse(BaseModel):
     employment_type: str | None
     is_active: bool
     created_at: datetime
+
+# Thông tin công việc công khai cho ứng viên và khách.
+class PublicJobResponse(BaseModel):
+    id: int
+    title: str
+    description: str
+    requirements: str
+    location: str | None
+    employment_type: str | None
+    company_name: str
+    created_at: datetime
