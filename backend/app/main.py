@@ -6,6 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import create_database_tables
 from app.routers.auth import router as auth_router
+from app.routers.candidate_profiles import (
+    router as candidate_profiles_router,
+)
 
 
 # Tạo các bảng còn thiếu khi backend khởi động.
@@ -34,7 +37,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
-
+app.include_router(candidate_profiles_router)
 
 @app.get("/")
 def read_root():

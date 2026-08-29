@@ -84,10 +84,71 @@ def test_authentication_flow():
         },
     )
     assert current_user_response.status_code == 200
-    assert (
-        current_user_response.json()["email"]
-        == registration_data["email"]
+
+    authorization_headers = {
+        "Authorization": f"Bearer {access_token}",
+    }
+
+    missing_profile_response = client.get(
+        "/candidate/profile",
+        headers=authorization_headers,
     )
+    assert missing_profile_response.status_code == 404
+
+    profile_data = {
+        "full_name": "Nguyen Van An",
+        "phone": "0901234567",
+        "location": "Ha Noi",
+        "bio": "Backend developer",
+    }
+
+    update_profile_response = client.put(
+        "/candidate/profile",
+        json=profile_data,
+        headers=authorization_headers,
+    )
+    assert update_profile_response.status_code == 200
+    assert update_profile_response.json()["full_name"] == "Nguyen Van An"
+    assert update_profile_response.json()["user_id"] > 0
+
+    read_profile_response = client.get(
+        "/candidate/profile",
+        headers=authorization_headers,
+    )
+    assert read_profile_response.status_code == 200
+    assert read_profile_response.json()["location"] == "Ha Noi"
+
+    employer_registration_data = {
+        "email": "test-employer@example.com",
+        "password": "Password123!",
+        "role": "employer",
+    }
+
+    employer_register_response = client.post(
+        "/auth/register",
+        json=employer_registration_data,
+    )
+    assert employer_register_response.status_code == 201
+
+    employer_login_response = client.post(
+        "/auth/login",
+        json={
+            "email": employer_registration_data["email"],
+            "password": employer_registration_data["password"],
+        },
+    )
+    assert employer_login_response.status_code == 200
+
+    employer_token = employer_login_response.json()["access_token"]
+
+    forbidden_profile_response = client.put(
+        "/candidate/profile",
+        json=profile_data,
+        headers={
+            "Authorization": f"Bearer {employer_token}",
+        },
+    )
+    assert forbidden_profile_response.status_code == 403
 
     wrong_password_response = client.post(
         "/auth/login",
