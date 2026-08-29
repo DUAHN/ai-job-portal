@@ -1,3 +1,4 @@
+import PublicJobs from './PublicJobs'
 import { useEffect, useState, type FormEvent } from 'react'
 
 type AuthMode = 'login' | 'register'
@@ -324,6 +325,8 @@ function App() {
             </div>
           )}
         </section>
+
+        <PublicJobs />
       </div>
     </main>
   )
