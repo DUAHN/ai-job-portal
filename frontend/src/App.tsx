@@ -1,4 +1,5 @@
 import PublicJobs from './PublicJobs'
+import ProfileWorkspace from './ProfileWorkspace'
 import { useEffect, useState, type FormEvent } from 'react'
 
 type AuthMode = 'login' | 'register'
@@ -193,9 +194,17 @@ function App() {
               <h2 className="mt-2 text-2xl font-semibold text-slate-900">
                 {currentUser.email}
               </h2>
+
               <p className="mt-2 text-slate-600">
                 Vai trò: {roleLabels[currentUser.role] ?? currentUser.role}
               </p>
+
+              {token && (
+                <ProfileWorkspace
+                  token={token}
+                  role={currentUser.role}
+                />
+              )}
 
               {message && (
                 <p className="mt-4 rounded-lg bg-slate-100 p-3 text-sm text-slate-700">
