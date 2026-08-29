@@ -1,5 +1,6 @@
 import PublicJobs from './PublicJobs'
 import ProfileWorkspace from './ProfileWorkspace'
+import EmployerJobs from './EmployerJobs'
 import { useEffect, useState, type FormEvent } from 'react'
 
 type AuthMode = 'login' | 'register'
@@ -45,6 +46,7 @@ function App() {
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null)
   const [message, setMessage] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [jobsVersion, setJobsVersion] = useState(0)
 
   useEffect(() => {
     fetch(`${API_URL}/health`)
@@ -206,6 +208,15 @@ function App() {
                 />
               )}
 
+              {token && currentUser.role === 'employer' && (
+                <EmployerJobs
+                  token={token}
+                  onJobsChanged={() =>
+                    setJobsVersion((version) => version + 1)
+                  }
+                />
+              )}
+
               {message && (
                 <p className="mt-4 rounded-lg bg-slate-100 p-3 text-sm text-slate-700">
                   {message}
@@ -335,7 +346,7 @@ function App() {
           )}
         </section>
 
-        <PublicJobs />
+        <PublicJobs refreshKey={jobsVersion} />
       </div>
     </main>
   )

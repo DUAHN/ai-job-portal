@@ -13,7 +13,11 @@ type PublicJob = {
 
 const API_URL = import.meta.env.VITE_API_URL
 
-function PublicJobs() {
+type PublicJobsProps = {
+  refreshKey: number
+}
+
+function PublicJobs({ refreshKey }: PublicJobsProps) {
   const [jobs, setJobs] = useState<PublicJob[]>([])
   const [selectedJob, setSelectedJob] = useState<PublicJob | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -54,7 +58,7 @@ function PublicJobs() {
     return () => {
       isCancelled = true
     }
-  }, [])
+  }, [refreshKey])
 
   async function openJobDetail(jobId: number) {
     setIsLoadingDetail(true)
