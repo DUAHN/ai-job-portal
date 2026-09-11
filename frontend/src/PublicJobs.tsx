@@ -11,18 +11,36 @@ type PublicJob = {
   created_at: string
 }
 
+type CandidateApplication = {
+  job_id: number
+}
+
 const API_URL = import.meta.env.VITE_API_URL
 
 type PublicJobsProps = {
   refreshKey: number
+  token: string | null
+  role: string | null
+  onApplied: () => void
 }
 
-function PublicJobs({ refreshKey }: PublicJobsProps) {
+async function readErrorMessage(response: Response) {
+  const data = (await response.json().catch(() => null)) as {
+    detail?: string
+  } | null
+
+  return data?.detail ?? 'Đã xảy ra lỗi. Vui lòng thử lại.'
+}
+
+function PublicJobs({ refreshKey, token, role, onApplied }: PublicJobsProps) {
   const [jobs, setJobs] = useState<PublicJob[]>([])
   const [selectedJob, setSelectedJob] = useState<PublicJob | null>(null)
+  const [appliedJobIds, setAppliedJobIds] = useState<number[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isLoadingDetail, setIsLoadingDetail] = useState(false)
+  const [isApplying, setIsApplying] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  const [applicationMessage, setApplicationMessage] = useState('')
 
   useEffect(() => {
     let isCancelled = false
@@ -60,9 +78,51 @@ function PublicJobs({ refreshKey }: PublicJobsProps) {
     }
   }, [refreshKey])
 
+    useEffect(() => {
+      if (!token || role !== 'candidate') {
+        return
+      }
+
+      let isCancelled = false
+
+    fetch(`${API_URL}/candidate/applications`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then(async (response) => {
+        if (response.status === 409) {
+          return [] as CandidateApplication[]
+        }
+
+        if (!response.ok) {
+          throw new Error(await readErrorMessage(response))
+        }
+
+        return response.json() as Promise<CandidateApplication[]>
+      })
+      .then((applications) => {
+        if (!isCancelled) {
+          setAppliedJobIds(
+            applications.map((application) => application.job_id),
+          )
+        }
+      })
+      .catch(() => {
+        if (!isCancelled) {
+          setAppliedJobIds([])
+        }
+      })
+
+    return () => {
+      isCancelled = true
+    }
+  }, [refreshKey, role, token])
+
   async function openJobDetail(jobId: number) {
     setIsLoadingDetail(true)
     setErrorMessage('')
+    setApplicationMessage('')
 
     try {
       const response = await fetch(`${API_URL}/jobs/${jobId}`)
@@ -81,6 +141,42 @@ function PublicJobs({ refreshKey }: PublicJobsProps) {
       )
     } finally {
       setIsLoadingDetail(false)
+    }
+  }
+
+  async function applyToJob(jobId: number) {
+    if (!token) {
+      setApplicationMessage('Bạn cần đăng nhập bằng tài khoản ứng viên.')
+      return
+    }
+
+    setIsApplying(true)
+    setApplicationMessage('')
+
+    try {
+      const response = await fetch(
+        `${API_URL}/candidate/applications/${jobId}`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      )
+
+      if (!response.ok) {
+        throw new Error(await readErrorMessage(response))
+      }
+
+      setAppliedJobIds((current) => [...current, jobId])
+      setApplicationMessage('Ứng tuyển thành công.')
+      onApplied()
+    } catch (error) {
+      setApplicationMessage(
+        error instanceof Error ? error.message : 'Không thể ứng tuyển.',
+      )
+    } finally {
+      setIsApplying(false)
     }
   }
 
@@ -169,14 +265,37 @@ function PublicJobs({ refreshKey }: PublicJobsProps) {
                 {selectedJob.requirements}
               </p>
             </div>
-            <p>
-              Địa điểm: {selectedJob.location ?? 'Không yêu cầu'}
-            </p>
+            <p>Địa điểm: {selectedJob.location ?? 'Không yêu cầu'}</p>
             <p>
               Loại hình:{' '}
               {selectedJob.employment_type ?? 'Chưa xác định'}
             </p>
           </div>
+
+          {role === 'candidate' && (
+            <div className="mt-5">
+              <button
+                type="button"
+                onClick={() => applyToJob(selectedJob.id)}
+                disabled={
+                  isApplying || appliedJobIds.includes(selectedJob.id)
+                }
+                className="w-full rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+              >
+                {appliedJobIds.includes(selectedJob.id)
+                  ? 'Đã ứng tuyển'
+                  : isApplying
+                    ? 'Đang ứng tuyển...'
+                    : 'Ứng tuyển'}
+              </button>
+
+              {applicationMessage && (
+                <p className="mt-3 rounded-lg bg-white p-3 text-sm text-slate-700">
+                  {applicationMessage}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
     </section>

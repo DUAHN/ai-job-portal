@@ -109,3 +109,37 @@ class PublicJobResponse(BaseModel):
     employment_type: str | None
     company_name: str
     created_at: datetime
+
+# Kết quả trả về sau khi ứng viên ứng tuyển.
+class JobApplicationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    candidate_profile_id: int
+    job_id: int
+    status: str
+    applied_at: datetime
+
+
+# Một công việc trong danh sách ứng tuyển của ứng viên.
+class CandidateApplicationResponse(BaseModel):
+    id: int
+    job_id: int
+    title: str
+    company_name: str
+    location: str | None
+    employment_type: str | None
+    status: str
+    applied_at: datetime
+
+
+# Một ứng viên được hiển thị cho nhà tuyển dụng.
+class EmployerApplicationResponse(BaseModel):
+    id: int
+    candidate_profile_id: int
+    full_name: str
+    email: EmailStr
+    location: str | None
+    status: str
+    applied_at: datetime
+

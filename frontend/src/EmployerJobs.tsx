@@ -5,6 +5,16 @@ type EmployerJobsProps = {
   onJobsChanged: () => void
 }
 
+type EmployerApplication = {
+  id: number
+  candidate_profile_id: number
+  full_name: string
+  email: string
+  location: string | null
+  status: string
+  applied_at: string
+}
+
 type EmployerJob = {
   id: number
   title: string
@@ -55,6 +65,9 @@ function EmployerJobs({
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [message, setMessage] = useState('')
+  const [applicationsJobId, setApplicationsJobId] = useState<number | null>(null)
+  const [applications, setApplications] = useState<EmployerApplication[]>([])
+  const [isLoadingApplications, setIsLoadingApplications] = useState(false)
 
   useEffect(() => {
     let isCancelled = false
@@ -165,6 +178,44 @@ function EmployerJobs({
       )
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  async function loadApplications(jobId: number) {
+    if (applicationsJobId === jobId) {
+      setApplicationsJobId(null)
+      setApplications([])
+      return
+    }
+
+    setIsLoadingApplications(true)
+    setMessage('')
+
+    try {
+      const response = await fetch(
+        `${API_URL}/employer/jobs/${jobId}/applications`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      )
+
+      if (!response.ok) {
+        throw new Error(await readErrorMessage(response))
+      }
+
+      const data = (await response.json()) as EmployerApplication[]
+      setApplicationsJobId(jobId)
+      setApplications(data)
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'Không thể tải danh sách ứng viên.',
+      )
+    } finally {
+      setIsLoadingApplications(false)
     }
   }
 
@@ -394,6 +445,16 @@ function EmployerJobs({
                     </button>
                     <button
                       type="button"
+                      onClick={() => loadApplications(job.id)}
+                      disabled={isLoadingApplications}
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                    >
+                      {applicationsJobId === job.id
+                        ? 'Ẩn ứng viên'
+                        : 'Xem ứng viên'}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => toggleJobStatus(job)}
                       className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
@@ -401,6 +462,38 @@ function EmployerJobs({
                     </button>
                   </div>
                 </div>
+
+                {applicationsJobId === job.id && (
+                  <div className="mt-4 border-t border-slate-200 pt-4">
+                    <h6 className="text-sm font-semibold text-slate-900">
+                      Ứng viên đã ứng tuyển
+                    </h6>
+                    {applications.length === 0 ? (
+                      <p className="mt-2 text-sm text-slate-600">
+                        Chưa có ứng viên nào.
+                      </p>
+                    ) : (
+                      <div className="mt-2 space-y-2">
+                        {applications.map((application) => (
+                          <div
+                            key={application.id}
+                            className="rounded-lg bg-slate-50 p-3 text-sm"
+                          >
+                            <p className="font-medium text-slate-900">
+                              {application.full_name}
+                            </p>
+                            <p className="mt-1 text-slate-600">
+                              {application.email}
+                            </p>
+                            <p className="mt-1 text-slate-600">
+                              {application.location ?? 'Chưa có địa điểm'}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </article>
             ))}
           </div>

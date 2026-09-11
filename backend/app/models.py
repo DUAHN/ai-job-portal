@@ -262,3 +262,39 @@ class JobMatch(Base):
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+
+# Hồ sơ ứng tuyển của ứng viên vào một công việc.
+class JobApplication(Base):
+    __tablename__ = "job_applications"
+    __table_args__ = (
+        UniqueConstraint(
+            "candidate_profile_id",
+            "job_id",
+            name="uq_job_applications_candidate_job",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    candidate_profile_id: Mapped[int] = mapped_column(
+        ForeignKey("candidate_profiles.id"),
+        nullable=False,
+    )
+
+    job_id: Mapped[int] = mapped_column(
+        ForeignKey("jobs.id"),
+        nullable=False,
+    )
+
+    status: Mapped[str] = mapped_column(
+        String(30),
+        default="submitted",
+        nullable=False,
+    )
+
+    applied_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+

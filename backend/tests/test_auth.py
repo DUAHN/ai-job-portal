@@ -286,6 +286,54 @@ def test_authentication_flow():
         == "Frontend Developer"
     )
 
+    apply_response = client.post(
+        f"/candidate/applications/{active_job_id}",
+        headers=authorization_headers,
+    )
+    assert apply_response.status_code == 201
+    assert apply_response.json()["job_id"] == active_job_id
+    assert apply_response.json()["status"] == "submitted"
+
+    duplicate_apply_response = client.post(
+        f"/candidate/applications/{active_job_id}",
+        headers=authorization_headers,
+    )
+    assert duplicate_apply_response.status_code == 409
+
+    candidate_applications_response = client.get(
+        "/candidate/applications",
+        headers=authorization_headers,
+    )
+    assert candidate_applications_response.status_code == 200
+    assert len(candidate_applications_response.json()) == 1
+    assert (
+        candidate_applications_response.json()[0]["title"]
+        == "Frontend Developer"
+    )
+
+    employer_applications_response = client.get(
+        f"/employer/jobs/{active_job_id}/applications",
+        headers=employer_headers,
+    )
+    assert employer_applications_response.status_code == 200
+    assert len(employer_applications_response.json()) == 1
+    assert (
+        employer_applications_response.json()[0]["full_name"]
+        == "Nguyen Van An"
+    )
+
+    employer_apply_response = client.post(
+        f"/candidate/applications/{active_job_id}",
+        headers=employer_headers,
+    )
+    assert employer_apply_response.status_code == 403
+
+    inactive_apply_response = client.post(
+        f"/candidate/applications/{job_id}",
+        headers=authorization_headers,
+    )
+    assert inactive_apply_response.status_code == 404
+
     forbidden_job_response = client.post(
         "/employer/jobs",
         json=job_data,

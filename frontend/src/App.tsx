@@ -1,6 +1,7 @@
 import PublicJobs from './PublicJobs'
 import ProfileWorkspace from './ProfileWorkspace'
 import EmployerJobs from './EmployerJobs'
+import CandidateApplications from './CandidateApplications'
 import { useEffect, useState, type FormEvent } from 'react'
 
 type AuthMode = 'login' | 'register'
@@ -47,6 +48,7 @@ function App() {
   const [message, setMessage] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [jobsVersion, setJobsVersion] = useState(0)
+  const [applicationsVersion, setApplicationsVersion] = useState(0)
 
   useEffect(() => {
     fetch(`${API_URL}/health`)
@@ -208,6 +210,16 @@ function App() {
                 />
               )}
 
+              {token && currentUser.role === 'candidate' && (
+                <CandidateApplications
+                  token={token}
+                  refreshKey={applicationsVersion}
+                  onApplicationsChanged={() =>
+                    setApplicationsVersion((version) => version + 1)
+                  }
+                />
+              )}
+
               {token && currentUser.role === 'employer' && (
                 <EmployerJobs
                   token={token}
@@ -346,7 +358,14 @@ function App() {
           )}
         </section>
 
-        <PublicJobs refreshKey={jobsVersion} />
+        <PublicJobs
+          refreshKey={jobsVersion}
+          token={token}
+          role={currentUser?.role ?? null}
+          onApplied={() =>
+            setApplicationsVersion((version) => version + 1)
+          }
+        />
       </div>
     </main>
   )

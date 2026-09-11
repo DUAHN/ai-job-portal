@@ -10,6 +10,7 @@ from app.routers.candidate_profiles import router as candidate_profiles_router
 from app.routers.employer_profiles import router as employer_profiles_router
 from app.routers.employer_jobs import router as employer_jobs_router
 from app.routers.public_jobs import router as public_jobs_router
+from app.routers.job_applications import router as job_applications_router
 
 # Tạo các bảng còn thiếu khi backend khởi động.
 @asynccontextmanager
@@ -41,6 +42,7 @@ app.include_router(candidate_profiles_router)
 app.include_router(employer_profiles_router)
 app.include_router(employer_jobs_router)
 app.include_router(public_jobs_router)
+app.include_router(job_applications_router)
 
 @app.get("/")
 def read_root():

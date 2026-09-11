@@ -1,0 +1,249 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.dependencies import candidate_required, employer_required
+from app.models import (
+    CandidateProfile,
+    EmployerProfile,
+    Job,
+    JobApplication,
+    User,
+)
+from app.schemas import (
+    CandidateApplicationResponse,
+    EmployerApplicationResponse,
+    JobApplicationResponse,
+)
+
+
+router = APIRouter(tags=["Job Applications"])
+
+
+def get_candidate_profile(
+    current_user: User,
+    database_session: Session,
+) -> CandidateProfile:
+    profile = database_session.scalar(
+        select(CandidateProfile).where(
+            CandidateProfile.user_id == current_user.id
+        )
+    )
+
+    if not profile:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cần tạo hồ sơ ứng viên trước khi ứng tuyển",
+        )
+
+    return profile
+
+
+def get_employer_profile(
+    current_user: User,
+    database_session: Session,
+) -> EmployerProfile:
+    profile = database_session.scalar(
+        select(EmployerProfile).where(
+            EmployerProfile.user_id == current_user.id
+        )
+    )
+
+    if not profile:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cần tạo hồ sơ nhà tuyển dụng trước",
+        )
+
+    return profile
+
+
+@router.post(
+    "/candidate/applications/{job_id}",
+    response_model=JobApplicationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def apply_to_job(
+    job_id: int,
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+) -> JobApplication:
+    candidate_profile = get_candidate_profile(
+        current_user,
+        database_session,
+    )
+
+    job = database_session.scalar(
+        select(Job).where(
+            Job.id == job_id,
+            Job.is_active.is_(True),
+        )
+    )
+
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Không tìm thấy công việc đang tuyển",
+        )
+
+    existing_application = database_session.scalar(
+        select(JobApplication).where(
+            JobApplication.candidate_profile_id == candidate_profile.id,
+            JobApplication.job_id == job_id,
+        )
+    )
+
+    if existing_application:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bạn đã ứng tuyển công việc này",
+        )
+
+    application = JobApplication(
+        candidate_profile_id=candidate_profile.id,
+        job_id=job.id,
+    )
+
+    database_session.add(application)
+    database_session.commit()
+    database_session.refresh(application)
+
+    return application
+
+@router.delete(
+    "/candidate/applications/{job_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def cancel_application(
+    job_id: int,
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+) -> Response:
+    candidate_profile = get_candidate_profile(
+        current_user,
+        database_session,
+    )
+
+    application = database_session.scalar(
+        select(JobApplication).where(
+            JobApplication.candidate_profile_id == candidate_profile.id,
+            JobApplication.job_id == job_id,
+        )
+    )
+
+    if not application:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Không tìm thấy đơn ứng tuyển",
+        )
+
+    database_session.delete(application)
+    database_session.commit()
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+@router.get(
+    "/candidate/applications",
+    response_model=list[CandidateApplicationResponse],
+)
+def list_candidate_applications(
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+) -> list[CandidateApplicationResponse]:
+    candidate_profile = get_candidate_profile(
+        current_user,
+        database_session,
+    )
+
+    rows = database_session.execute(
+        select(
+            JobApplication,
+            Job.title,
+            Job.location,
+            Job.employment_type,
+            EmployerProfile.company_name,
+        )
+        .join(Job, JobApplication.job_id == Job.id)
+        .join(
+            EmployerProfile,
+            Job.employer_profile_id == EmployerProfile.id,
+        )
+        .where(
+            JobApplication.candidate_profile_id == candidate_profile.id
+        )
+        .order_by(JobApplication.applied_at.desc())
+    ).all()
+
+    return [
+        CandidateApplicationResponse(
+            id=application.id,
+            job_id=application.job_id,
+            title=title,
+            company_name=company_name,
+            location=location,
+            employment_type=employment_type,
+            status=application.status,
+            applied_at=application.applied_at,
+        )
+        for application, title, location, employment_type, company_name in rows
+    ]
+
+
+@router.get(
+    "/employer/jobs/{job_id}/applications",
+    response_model=list[EmployerApplicationResponse],
+)
+def list_job_applications(
+    job_id: int,
+    current_user: Annotated[User, Depends(employer_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+) -> list[EmployerApplicationResponse]:
+    employer_profile = get_employer_profile(
+        current_user,
+        database_session,
+    )
+
+    job = database_session.scalar(
+        select(Job).where(
+            Job.id == job_id,
+            Job.employer_profile_id == employer_profile.id,
+        )
+    )
+
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Không tìm thấy công việc",
+        )
+
+    rows = database_session.execute(
+        select(
+            JobApplication,
+            CandidateProfile.full_name,
+            CandidateProfile.location,
+            User.email,
+        )
+        .join(
+            CandidateProfile,
+            JobApplication.candidate_profile_id == CandidateProfile.id,
+        )
+        .join(User, CandidateProfile.user_id == User.id)
+        .where(JobApplication.job_id == job.id)
+        .order_by(JobApplication.applied_at.desc())
+    ).all()
+
+    return [
+        EmployerApplicationResponse(
+            id=application.id,
+            candidate_profile_id=application.candidate_profile_id,
+            full_name=full_name,
+            email=email,
+            location=location,
+            status=application.status,
+            applied_at=application.applied_at,
+        )
+        for application, full_name, location, email in rows
+    ]
