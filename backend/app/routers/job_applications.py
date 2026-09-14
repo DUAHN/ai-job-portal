@@ -158,12 +158,15 @@ def list_candidate_applications(
         database_session,
     )
 
+    # Giữ lại cả đơn của tin đã tạm dừng để ứng viên không mất lịch sử
+    # ứng tuyển và vẫn hủy được đơn.
     rows = database_session.execute(
         select(
             JobApplication,
             Job.title,
             Job.location,
             Job.employment_type,
+            Job.is_active,
             EmployerProfile.company_name,
         )
         .join(Job, JobApplication.job_id == Job.id)
@@ -185,10 +188,18 @@ def list_candidate_applications(
             company_name=company_name,
             location=location,
             employment_type=employment_type,
+            job_is_active=job_is_active,
             status=application.status,
             applied_at=application.applied_at,
         )
-        for application, title, location, employment_type, company_name in rows
+        for (
+            application,
+            title,
+            location,
+            employment_type,
+            job_is_active,
+            company_name,
+        ) in rows
     ]
 
 

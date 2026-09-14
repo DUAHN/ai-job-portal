@@ -129,6 +129,10 @@ class CandidateApplicationResponse(BaseModel):
     company_name: str
     location: str | None
     employment_type: str | None
+
+    # Cho ứng viên biết tin tuyển dụng còn nhận hồ sơ hay đã tạm dừng.
+    job_is_active: bool
+
     status: str
     applied_at: datetime
 
