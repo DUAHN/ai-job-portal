@@ -1,6 +1,8 @@
 from datetime import datetime
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from app.job_options import EMPLOYMENT_TYPES, JOB_LOCATIONS
 
 
 # Dữ liệu người dùng gửi khi đăng ký.
@@ -79,6 +81,34 @@ class JobCreate(BaseModel):
     location: str | None = Field(default=None, max_length=150)
     employment_type: str | None = Field(default=None, max_length=50)
 
+    # Chỉ chấp nhận các giá trị có trong dropdown, tránh dữ liệu tự do
+    # làm hỏng bộ lọc việc làm.
+    @field_validator("location")
+    @classmethod
+    def check_location(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+
+        if value not in JOB_LOCATIONS:
+            raise ValueError(
+                "Địa điểm không hợp lệ, vui lòng chọn trong danh sách"
+            )
+
+        return value
+
+    @field_validator("employment_type")
+    @classmethod
+    def check_employment_type(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+
+        if value not in EMPLOYMENT_TYPES:
+            raise ValueError(
+                "Loại hình không hợp lệ, vui lòng chọn trong danh sách"
+            )
+
+        return value
+
 
 # Dữ liệu dùng để cập nhật toàn bộ công việc.
 class JobUpdate(JobCreate):
@@ -109,6 +139,29 @@ class PublicJobResponse(BaseModel):
     employment_type: str | None
     company_name: str
     created_at: datetime
+
+
+# Một trang kết quả tìm kiếm việc làm công khai.
+class PublicJobPageResponse(BaseModel):
+    items: list[PublicJobResponse]
+
+    # Tổng số công việc khớp bộ lọc, không phải số công việc trong trang này.
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+# Các giá trị có sẵn để người dùng chọn khi lọc việc làm.
+class JobFilterOptionsResponse(BaseModel):
+    locations: list[str]
+    employment_types: list[str]
+
+
+# Các giá trị nhà tuyển dụng được chọn khi đăng hoặc sửa tin.
+class JobOptionsResponse(BaseModel):
+    locations: list[str]
+    employment_types: list[str]
 
 # Kết quả trả về sau khi ứng viên ứng tuyển.
 class JobApplicationResponse(BaseModel):

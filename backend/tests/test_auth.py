@@ -98,7 +98,7 @@ def test_authentication_flow():
     profile_data = {
         "full_name": "Nguyen Van An",
         "phone": "0901234567",
-        "location": "Ha Noi",
+        "location": "Hà Nội",
         "bio": "Backend developer",
     }
 
@@ -116,7 +116,7 @@ def test_authentication_flow():
         headers=authorization_headers,
     )
     assert read_profile_response.status_code == 200
-    assert read_profile_response.json()["location"] == "Ha Noi"
+    assert read_profile_response.json()["location"] == "Hà Nội"
 
     employer_registration_data = {
         "email": "test-employer@example.com",
@@ -199,8 +199,8 @@ def test_authentication_flow():
         "title": "Python Backend Developer",
         "description": "Develop backend services using FastAPI",
         "requirements": "Basic Python and database knowledge",
-        "location": "Ho Chi Minh City",
-        "employment_type": "Full-time",
+        "location": "TP. Hồ Chí Minh",
+        "employment_type": "Toàn thời gian",
     }
 
     create_job_response = client.post(
@@ -256,8 +256,8 @@ def test_authentication_flow():
         "title": "Frontend Developer",
         "description": "Develop user interfaces with React",
         "requirements": "Basic React and TypeScript knowledge",
-        "location": "Ha Noi",
-        "employment_type": "Full-time",
+        "location": "Hà Nội",
+        "employment_type": "Toàn thời gian",
     }
 
     create_active_job_response = client.post(
@@ -271,9 +271,14 @@ def test_authentication_flow():
 
     public_jobs_response = client.get("/jobs")
     assert public_jobs_response.status_code == 200
-    assert len(public_jobs_response.json()) == 1
+
+    public_jobs_page = public_jobs_response.json()
+    assert public_jobs_page["total"] == 1
+    assert public_jobs_page["page"] == 1
+    assert public_jobs_page["total_pages"] == 1
+    assert len(public_jobs_page["items"]) == 1
     assert (
-        public_jobs_response.json()[0]["company_name"]
+        public_jobs_page["items"][0]["company_name"]
         == "Example Technology"
     )
 

@@ -10,6 +10,27 @@ export type PublicJob = {
   created_at: string
 }
 
+// Một trang kết quả tìm kiếm việc làm.
+export type PublicJobPage = {
+  items: PublicJob[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+}
+
+// Các giá trị có sẵn cho bộ lọc việc làm (chỉ gồm giá trị đang được dùng).
+export type JobFilterOptions = {
+  locations: string[]
+  employment_types: string[]
+}
+
+// Các giá trị nhà tuyển dụng được chọn khi đăng hoặc sửa tin.
+export type JobOptions = {
+  locations: string[]
+  employment_types: string[]
+}
+
 // Việc làm thuộc doanh nghiệp đang đăng nhập.
 export type EmployerJob = {
   id: number

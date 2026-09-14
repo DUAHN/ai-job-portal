@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { useAuth } from '../auth/useAuth'
 import { ApiError, apiFetch } from '../lib/api'
-import type { EmployerApplication, EmployerJob } from '../types'
+import type { EmployerApplication, EmployerJob, JobOptions } from '../types'
 
 const inputClassName =
   'w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
@@ -21,11 +21,19 @@ function EmployerJobsPage() {
   const [employmentType, setEmploymentType] = useState('')
   const [isActive, setIsActive] = useState(true)
 
+  const [jobOptions, setJobOptions] = useState<JobOptions>({
+    locations: [],
+    employment_types: [],
+  })
+
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [needsProfile, setNeedsProfile] = useState(false)
+
+  // Bật khi tin đang sửa có địa điểm hoặc loại hình cũ không còn hợp lệ.
+  const [hasLegacyValue, setHasLegacyValue] = useState(false)
 
   const [applicationsJobId, setApplicationsJobId] = useState<number | null>(
     null,
@@ -79,6 +87,32 @@ function EmployerJobsPage() {
     }
   }, [loadJobs])
 
+  useEffect(() => {
+    let isCancelled = false
+
+    async function loadJobOptions() {
+      try {
+        const data = await apiFetch<JobOptions>('/job-options')
+
+        if (!isCancelled) {
+          setJobOptions(data)
+        }
+      } catch {
+        // Không tải được danh sách thì để dropdown rỗng, form vẫn dùng được
+        // vì địa điểm và loại hình không bắt buộc.
+        if (!isCancelled) {
+          setJobOptions({ locations: [], employment_types: [] })
+        }
+      }
+    }
+
+    void loadJobOptions()
+
+    return () => {
+      isCancelled = true
+    }
+  }, [])
+
   function resetForm() {
     setEditingJobId(null)
     setTitle('')
@@ -87,16 +121,28 @@ function EmployerJobsPage() {
     setLocation('')
     setEmploymentType('')
     setIsActive(true)
+    setHasLegacyValue(false)
   }
 
   function startEditing(job: EmployerJob) {
+    // Tin cũ có thể chứa địa điểm hoặc loại hình nhập tay, không nằm trong
+    // dropdown. Khi đó bỏ trống để nhà tuyển dụng chọn lại.
+    const storedLocation = job.location ?? ''
+    const storedEmploymentType = job.employment_type ?? ''
+    const isKnownLocation =
+      storedLocation === '' || jobOptions.locations.includes(storedLocation)
+    const isKnownEmploymentType =
+      storedEmploymentType === '' ||
+      jobOptions.employment_types.includes(storedEmploymentType)
+
     setEditingJobId(job.id)
     setTitle(job.title)
     setDescription(job.description)
     setRequirements(job.requirements)
-    setLocation(job.location ?? '')
-    setEmploymentType(job.employment_type ?? '')
+    setLocation(isKnownLocation ? storedLocation : '')
+    setEmploymentType(isKnownEmploymentType ? storedEmploymentType : '')
     setIsActive(job.is_active)
+    setHasLegacyValue(!isKnownLocation || !isKnownEmploymentType)
     setErrorMessage('')
     setSuccessMessage('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -177,6 +223,14 @@ function EmployerJobsPage() {
     setErrorMessage('')
     setSuccessMessage('')
 
+    // Tin cũ có thể chứa giá trị nhập tay mà backend không còn chấp nhận.
+    // Bỏ trống các giá trị đó để thao tác tạm dừng / mở lại không bị lỗi.
+    const isKnownLocation =
+      !job.location || jobOptions.locations.includes(job.location)
+    const isKnownEmploymentType =
+      !job.employment_type ||
+      jobOptions.employment_types.includes(job.employment_type)
+
     try {
       await apiFetch(`/employer/jobs/${job.id}`, {
         method: 'PUT',
@@ -184,16 +238,23 @@ function EmployerJobsPage() {
           title: job.title,
           description: job.description,
           requirements: job.requirements,
-          location: job.location,
-          employment_type: job.employment_type,
+          location: isKnownLocation ? job.location : null,
+          employment_type: isKnownEmploymentType ? job.employment_type : null,
           is_active: !job.is_active,
         },
         token,
       })
 
       await loadJobs()
+
+      const baseMessage = job.is_active
+        ? 'Đã tạm dừng tin tuyển dụng.'
+        : 'Đã mở lại tin tuyển dụng.'
+
       setSuccessMessage(
-        job.is_active ? 'Đã tạm dừng tin tuyển dụng.' : 'Đã mở lại tin tuyển dụng.',
+        isKnownLocation && isKnownEmploymentType
+          ? baseMessage
+          : `${baseMessage} Địa điểm hoặc loại hình cũ đã được xóa, hãy bấm Sửa để chọn lại.`,
       )
     } catch (error) {
       setErrorMessage(
@@ -292,13 +353,19 @@ function EmployerJobsPage() {
               >
                 Địa điểm
               </label>
-              <input
+              <select
                 id="job-location"
                 value={location}
                 onChange={(event) => setLocation(event.target.value)}
-                maxLength={150}
                 className={inputClassName}
-              />
+              >
+                <option value="">Không yêu cầu địa điểm</option>
+                {jobOptions.locations.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -308,16 +375,28 @@ function EmployerJobsPage() {
               >
                 Loại hình
               </label>
-              <input
+              <select
                 id="job-employment-type"
                 value={employmentType}
                 onChange={(event) => setEmploymentType(event.target.value)}
-                maxLength={50}
-                placeholder="Toàn thời gian"
                 className={inputClassName}
-              />
+              >
+                <option value="">Chưa xác định loại hình</option>
+                {jobOptions.employment_types.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
+
+          {hasLegacyValue && (
+            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+              Tin này có địa điểm hoặc loại hình được nhập tay từ trước và
+              không còn nằm trong danh sách. Vui lòng chọn lại trước khi lưu.
+            </p>
+          )}
 
           {editingJobId !== null && (
             <label className="flex items-center gap-2 text-sm text-slate-700">
