@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { useAuth } from '../auth/useAuth'
 import { ApiError, apiFetch } from '../lib/api'
+import { getStatusDisplay } from '../lib/applicationStatus'
 import type { CandidateApplication } from '../types'
 
 // Danh sách việc làm ứng viên đã ứng tuyển, kèm thao tác hủy ứng tuyển.
@@ -163,15 +164,21 @@ function CandidateApplicationsPage() {
                   </p>
                 </div>
 
-                {application.job_is_active ? (
-                  <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                    Đã ứng tuyển
+                <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      getStatusDisplay(application.status).badgeClassName
+                    }`}
+                  >
+                    {getStatusDisplay(application.status).candidateLabel}
                   </span>
-                ) : (
-                  <span className="rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">
-                    Tin đã tạm dừng
-                  </span>
-                )}
+
+                  {!application.job_is_active && (
+                    <span className="rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">
+                      Tin đã tạm dừng
+                    </span>
+                  )}
+                </div>
               </div>
 
               <p className="mt-2 text-sm text-slate-600">

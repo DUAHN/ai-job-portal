@@ -22,6 +22,14 @@ class UserRole(str, Enum):
     ADMIN = "admin"
 
 
+# Các trạng thái của một đơn ứng tuyển, do nhà tuyển dụng cập nhật.
+class ApplicationStatus(str, Enum):
+    SUBMITTED = "submitted"
+    REVIEWING = "reviewing"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+
+
 # Thông tin chung dùng để đăng nhập và phân quyền.
 class User(Base):
     __tablename__ = "users"
@@ -288,7 +296,7 @@ class JobApplication(Base):
 
     status: Mapped[str] = mapped_column(
         String(30),
-        default="submitted",
+        default=ApplicationStatus.SUBMITTED.value,
         nullable=False,
     )
 

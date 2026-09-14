@@ -163,6 +163,19 @@ class JobOptionsResponse(BaseModel):
     locations: list[str]
     employment_types: list[str]
 
+# Trạng thái đơn ứng tuyển mà nhà tuyển dụng được phép đặt.
+ApplicationStatusValue = Literal[
+    "submitted",
+    "reviewing",
+    "accepted",
+    "rejected",
+]
+
+
+# Dữ liệu nhà tuyển dụng gửi khi đổi trạng thái một đơn ứng tuyển.
+class ApplicationStatusUpdate(BaseModel):
+    status: ApplicationStatusValue
+
 # Kết quả trả về sau khi ứng viên ứng tuyển.
 class JobApplicationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)

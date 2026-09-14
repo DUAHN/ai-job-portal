@@ -14,6 +14,7 @@ from app.models import (
     User,
 )
 from app.schemas import (
+    ApplicationStatusUpdate,
     CandidateApplicationResponse,
     EmployerApplicationResponse,
     JobApplicationResponse,
@@ -258,3 +259,44 @@ def list_job_applications(
         )
         for application, full_name, location, email in rows
     ]
+
+
+# Nhà tuyển dụng cập nhật trạng thái một đơn ứng tuyển của doanh nghiệp mình.
+@router.put(
+    "/employer/applications/{application_id}/status",
+    response_model=JobApplicationResponse,
+)
+def update_application_status(
+    application_id: int,
+    status_data: ApplicationStatusUpdate,
+    current_user: Annotated[User, Depends(employer_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+) -> JobApplication:
+    employer_profile = get_employer_profile(
+        current_user,
+        database_session,
+    )
+
+    # Chỉ tìm trong các đơn thuộc công việc của doanh nghiệp đang đăng nhập,
+    # nên đơn của doanh nghiệp khác sẽ trả về 404 thay vì bị sửa nhầm.
+    application = database_session.scalar(
+        select(JobApplication)
+        .join(Job, JobApplication.job_id == Job.id)
+        .where(
+            JobApplication.id == application_id,
+            Job.employer_profile_id == employer_profile.id,
+        )
+    )
+
+    if not application:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Không tìm thấy đơn ứng tuyển",
+        )
+
+    application.status = status_data.status
+
+    database_session.commit()
+    database_session.refresh(application)
+
+    return application
