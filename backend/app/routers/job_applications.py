@@ -77,10 +77,19 @@ def apply_to_job(
         database_session,
     )
 
+    # Tin của nhà tuyển dụng đang bị khóa cũng không nhận hồ sơ, giống hệt
+    # cách nó bị ẩn khỏi danh sách việc làm công khai.
     job = database_session.scalar(
-        select(Job).where(
+        select(Job)
+        .join(
+            EmployerProfile,
+            Job.employer_profile_id == EmployerProfile.id,
+        )
+        .join(User, EmployerProfile.user_id == User.id)
+        .where(
             Job.id == job_id,
             Job.is_active.is_(True),
+            User.is_active.is_(True),
         )
     )
 
@@ -159,8 +168,8 @@ def list_candidate_applications(
         database_session,
     )
 
-    # Giữ lại cả đơn của tin đã tạm dừng để ứng viên không mất lịch sử
-    # ứng tuyển và vẫn hủy được đơn.
+    # Giữ lại cả đơn của tin đã tạm dừng và tin thuộc nhà tuyển dụng đang bị
+    # khóa, để ứng viên không mất lịch sử ứng tuyển và vẫn hủy được đơn.
     rows = database_session.execute(
         select(
             JobApplication,
@@ -168,6 +177,7 @@ def list_candidate_applications(
             Job.location,
             Job.employment_type,
             Job.is_active,
+            User.is_active,
             EmployerProfile.company_name,
         )
         .join(Job, JobApplication.job_id == Job.id)
@@ -175,11 +185,23 @@ def list_candidate_applications(
             EmployerProfile,
             Job.employer_profile_id == EmployerProfile.id,
         )
+        .join(User, EmployerProfile.user_id == User.id)
         .where(
             JobApplication.candidate_profile_id == candidate_profile.id
         )
         .order_by(JobApplication.applied_at.desc())
     ).all()
+
+    def describe_availability(
+        job_is_active: bool,
+        employer_is_active: bool,
+    ) -> str:
+        # Tài khoản bị khóa được ưu tiên báo trước, vì lúc đó ứng viên không
+        # liên hệ được với nhà tuyển dụng dù tin có đang mở hay không.
+        if not employer_is_active:
+            return "unavailable"
+
+        return "available" if job_is_active else "paused"
 
     return [
         CandidateApplicationResponse(
@@ -189,7 +211,10 @@ def list_candidate_applications(
             company_name=company_name,
             location=location,
             employment_type=employment_type,
-            job_is_active=job_is_active,
+            job_availability=describe_availability(
+                job_is_active,
+                employer_is_active,
+            ),
             status=application.status,
             applied_at=application.applied_at,
         )
@@ -199,6 +224,7 @@ def list_candidate_applications(
             location,
             employment_type,
             job_is_active,
+            employer_is_active,
             company_name,
         ) in rows
     ]
@@ -231,6 +257,8 @@ def list_job_applications(
             detail="Không tìm thấy công việc",
         )
 
+    # Ứng viên đang bị khóa tài khoản tạm thời biến mất khỏi danh sách,
+    # đơn của họ vẫn còn trong database và hiện lại khi được mở khóa.
     rows = database_session.execute(
         select(
             JobApplication,
@@ -243,7 +271,10 @@ def list_job_applications(
             JobApplication.candidate_profile_id == CandidateProfile.id,
         )
         .join(User, CandidateProfile.user_id == User.id)
-        .where(JobApplication.job_id == job.id)
+        .where(
+            JobApplication.job_id == job.id,
+            User.is_active.is_(True),
+        )
         .order_by(JobApplication.applied_at.desc())
     ).all()
 

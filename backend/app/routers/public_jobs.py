@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.job_options import EMPLOYMENT_TYPES, JOB_LOCATIONS
-from app.models import EmployerProfile, Job
+from app.models import EmployerProfile, Job, User
 from app.schemas import (
     JobFilterOptionsResponse,
     PublicJobPageResponse,
@@ -23,6 +23,18 @@ router = APIRouter(
 # Giới hạn số việc làm trả về trong một trang.
 DEFAULT_PAGE_SIZE = 10
 MAX_PAGE_SIZE = 50
+
+
+# Tin của nhà tuyển dụng đang bị khóa tài khoản phải biến mất khỏi phần
+# công khai cho tới khi quản trị viên mở khóa lại.
+def join_active_employer(query):
+    return query.join(
+        EmployerProfile,
+        Job.employer_profile_id == EmployerProfile.id,
+    ).join(
+        User,
+        EmployerProfile.user_id == User.id,
+    ).where(User.is_active.is_(True))
 
 
 # Chuyển dữ liệu database thành dữ liệu công khai.
@@ -52,7 +64,7 @@ def read_job_filter_options(
 ) -> JobFilterOptionsResponse:
     used_locations = set(
         database_session.scalars(
-            select(Job.location)
+            join_active_employer(select(Job.location))
             .where(
                 Job.is_active.is_(True),
                 Job.location.is_not(None),
@@ -64,7 +76,7 @@ def read_job_filter_options(
 
     used_employment_types = set(
         database_session.scalars(
-            select(Job.employment_type)
+            join_active_employer(select(Job.employment_type))
             .where(
                 Job.is_active.is_(True),
                 Job.employment_type.is_not(None),
@@ -128,18 +140,10 @@ def list_public_jobs(
     if employment_type and employment_type.strip():
         filters.append(Job.employment_type == employment_type.strip())
 
-    base_join = select(Job).join(
-        EmployerProfile,
-        Job.employer_profile_id == EmployerProfile.id,
-    )
+    base_join = join_active_employer(select(Job))
 
     total = database_session.scalar(
-        select(func.count())
-        .select_from(Job)
-        .join(
-            EmployerProfile,
-            Job.employer_profile_id == EmployerProfile.id,
-        )
+        join_active_employer(select(func.count()).select_from(Job))
         .where(*filters)
     )
     total = total or 0
@@ -174,11 +178,7 @@ def read_public_job(
     database_session: Annotated[Session, Depends(get_db)],
 ) -> PublicJobResponse:
     row = database_session.execute(
-        select(Job, EmployerProfile.company_name)
-        .join(
-            EmployerProfile,
-            Job.employer_profile_id == EmployerProfile.id,
-        )
+        join_active_employer(select(Job, EmployerProfile.company_name))
         .where(
             Job.id == job_id,
             Job.is_active.is_(True),

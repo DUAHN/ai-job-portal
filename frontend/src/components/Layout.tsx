@@ -26,7 +26,7 @@ function buildNavItems(role: string | null): NavItem[] {
   }
 
   if (role === 'admin') {
-    items.push({ to: '/profile', label: 'Hồ sơ' })
+    items.push({ to: '/admin', label: 'Quản trị' })
   }
 
   return items

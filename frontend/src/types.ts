@@ -52,8 +52,10 @@ export type CandidateApplication = {
   company_name: string
   location: string | null
   employment_type: string | null
-  // false nghĩa là nhà tuyển dụng đã tạm dừng tin này.
-  job_is_active: boolean
+  // available: tin còn nhận hồ sơ.
+  // paused: nhà tuyển dụng đã tạm dừng tin.
+  // unavailable: tài khoản nhà tuyển dụng đang bị khóa.
+  job_availability: 'available' | 'paused' | 'unavailable'
   status: string
   applied_at: string
 }
@@ -67,6 +69,38 @@ export type EmployerApplication = {
   location: string | null
   status: string
   applied_at: string
+}
+
+// Một tài khoản trong trang quản trị.
+export type AdminUser = {
+  id: number
+  email: string
+  role: string
+  is_active: boolean
+  created_at: string
+}
+
+// Một tin tuyển dụng trong trang quản trị, gồm cả tin đã tạm dừng.
+export type AdminJob = {
+  id: number
+  title: string
+  company_name: string
+  location: string | null
+  employment_type: string | null
+  is_active: boolean
+  application_count: number
+  created_at: string
+}
+
+// Số liệu tổng quan của hệ thống.
+export type AdminOverview = {
+  candidate_count: number
+  employer_count: number
+  admin_count: number
+  locked_user_count: number
+  active_job_count: number
+  paused_job_count: number
+  application_count: number
 }
 
 export type CandidateProfile = {

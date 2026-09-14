@@ -138,9 +138,9 @@ function CandidateApplicationsPage() {
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  {/* Tin đã tạm dừng không còn trang chi tiết công khai
-                      nên không đặt liên kết để tránh dẫn vào trang 404. */}
-                  {application.job_is_active ? (
+                  {/* Tin không còn mở thì không có trang chi tiết công khai,
+                      nên bỏ liên kết để tránh dẫn vào trang 404. */}
+                  {application.job_availability === 'available' ? (
                     <Link
                       to={`/jobs/${application.job_id}`}
                       className="font-semibold text-slate-900 hover:text-blue-700"
@@ -155,7 +155,7 @@ function CandidateApplicationsPage() {
 
                   <p
                     className={`mt-1 text-sm font-medium ${
-                      application.job_is_active
+                      application.job_availability === 'available'
                         ? 'text-blue-700'
                         : 'text-slate-500'
                     }`}
@@ -173,9 +173,11 @@ function CandidateApplicationsPage() {
                     {getStatusDisplay(application.status).candidateLabel}
                   </span>
 
-                  {!application.job_is_active && (
+                  {application.job_availability !== 'available' && (
                     <span className="rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">
-                      Tin đã tạm dừng
+                      {application.job_availability === 'paused'
+                        ? 'Tin đã tạm dừng'
+                        : 'Không khả dụng'}
                     </span>
                   )}
                 </div>
@@ -187,10 +189,17 @@ function CandidateApplicationsPage() {
                 {application.employment_type ?? 'Chưa xác định loại hình'}
               </p>
 
-              {!application.job_is_active && (
+              {application.job_availability === 'paused' && (
                 <p className="mt-2 text-sm text-slate-600">
                   Nhà tuyển dụng đã tạm dừng tin này. Đơn của bạn vẫn được giữ
                   lại và sẽ hiển thị bình thường nếu tin được mở lại.
+                </p>
+              )}
+
+              {application.job_availability === 'unavailable' && (
+                <p className="mt-2 text-sm text-slate-600">
+                  Tin này hiện không khả dụng do tài khoản nhà tuyển dụng đang
+                  bị khóa. Đơn của bạn vẫn được giữ lại.
                 </p>
               )}
 

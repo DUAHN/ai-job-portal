@@ -35,6 +35,44 @@ class UserResponse(BaseModel):
     role: str
     is_active: bool
 
+# Một tài khoản trong danh sách quản trị.
+class AdminUserResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: EmailStr
+    role: str
+    is_active: bool
+    created_at: datetime
+
+
+# Một công việc trong danh sách quản trị, gồm cả tin đã tạm dừng.
+class AdminJobResponse(BaseModel):
+    id: int
+    title: str
+    company_name: str
+    location: str | None
+    employment_type: str | None
+    is_active: bool
+    application_count: int
+    created_at: datetime
+
+
+# Dữ liệu quản trị viên gửi khi khóa hoặc mở tài khoản, ẩn hoặc hiện tin.
+class ActiveStatusUpdate(BaseModel):
+    is_active: bool
+
+
+# Số liệu tổng quan hiển thị trên trang quản trị.
+class AdminOverviewResponse(BaseModel):
+    candidate_count: int
+    employer_count: int
+    admin_count: int
+    locked_user_count: int
+    active_job_count: int
+    paused_job_count: int
+    application_count: int
+
 # Dữ liệu ứng viên dùng để tạo hoặc cập nhật hồ sơ.
 class CandidateProfileUpdate(BaseModel):
     full_name: str = Field(min_length=1, max_length=150)
@@ -196,8 +234,10 @@ class CandidateApplicationResponse(BaseModel):
     location: str | None
     employment_type: str | None
 
-    # Cho ứng viên biết tin tuyển dụng còn nhận hồ sơ hay đã tạm dừng.
-    job_is_active: bool
+    # available: tin còn nhận hồ sơ.
+    # paused: nhà tuyển dụng đã tạm dừng tin.
+    # unavailable: tài khoản nhà tuyển dụng đang bị khóa.
+    job_availability: Literal["available", "paused", "unavailable"]
 
     status: str
     applied_at: datetime

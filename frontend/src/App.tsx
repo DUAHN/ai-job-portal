@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
+import AdminPage from './pages/AdminPage'
 import CandidateApplicationsPage from './pages/CandidateApplicationsPage'
 import EmployerJobsPage from './pages/EmployerJobsPage'
 import ForbiddenPage from './pages/ForbiddenPage'
@@ -40,6 +41,11 @@ function App() {
         {/* Trang riêng của nhà tuyển dụng */}
         <Route element={<ProtectedRoute allowedRoles={['employer']} />}>
           <Route path="/employer/jobs" element={<EmployerJobsPage />} />
+        </Route>
+
+        {/* Trang riêng của quản trị viên */}
+        <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+          <Route path="/admin" element={<AdminPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />
