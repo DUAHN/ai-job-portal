@@ -1,36 +1,56 @@
-import { useEffect, useState } from 'react'
+import { Route, Routes } from 'react-router-dom'
 
+import Layout from './components/Layout'
+import ProtectedRoute from './components/ProtectedRoute'
+import AdminPage from './pages/AdminPage'
+import CandidateApplicationsPage from './pages/CandidateApplicationsPage'
+import EmployerJobsPage from './pages/EmployerJobsPage'
+import ForbiddenPage from './pages/ForbiddenPage'
+import HomePage from './pages/HomePage'
+import JobDetailPage from './pages/JobDetailPage'
+import JobsPage from './pages/JobsPage'
+import LoginPage from './pages/LoginPage'
+import NotFoundPage from './pages/NotFoundPage'
+import ProfilePage from './pages/ProfilePage'
+
+// Bảng định tuyến của toàn bộ website.
 function App() {
-  const [backendStatus, setBackendStatus] = useState('Đang kiểm tra...')
-
-  useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_URL}/health`)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('Backend trả về lỗi')
-        }
-
-        return response.json()
-      })
-      .then((data) => {
-        setBackendStatus(data.status)
-      })
-      .catch(() => {
-        setBackendStatus('Không thể kết nối backend')
-      })
-  }, [])
-
   return (
-    <main className="min-h-screen bg-slate-100 p-8">
-      <div className="mx-auto max-w-xl rounded-xl bg-white p-8 shadow-lg">
-        <h1 className="text-3xl font-bold text-blue-700">
-          AI Job Portal
-        </h1>
-        <p className="mt-4 text-slate-600">
-          Trạng thái backend: {backendStatus}
-        </p>
-      </div>
-    </main>
+    <Routes>
+      <Route element={<Layout />}>
+        {/* Trang công khai */}
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/jobs" element={<JobsPage />} />
+        <Route path="/jobs/:jobId" element={<JobDetailPage />} />
+        <Route path="/forbidden" element={<ForbiddenPage />} />
+
+        {/* Trang cần đăng nhập */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/profile" element={<ProfilePage />} />
+        </Route>
+
+        {/* Trang riêng của ứng viên */}
+        <Route element={<ProtectedRoute allowedRoles={['candidate']} />}>
+          <Route
+            path="/candidate/applications"
+            element={<CandidateApplicationsPage />}
+          />
+        </Route>
+
+        {/* Trang riêng của nhà tuyển dụng */}
+        <Route element={<ProtectedRoute allowedRoles={['employer']} />}>
+          <Route path="/employer/jobs" element={<EmployerJobsPage />} />
+        </Route>
+
+        {/* Trang riêng của quản trị viên */}
+        <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+          <Route path="/admin" element={<AdminPage />} />
+        </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
   )
 }
 

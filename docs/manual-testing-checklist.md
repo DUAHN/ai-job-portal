@@ -1,0 +1,107 @@
+# Danh sách kiểm tra thủ công
+
+Chạy trước mỗi lần nộp hoặc merge về nhánh chính. Bắt đầu từ database sạch: dừng
+backend, xóa `backend/job_portal.db`, khởi động lại backend.
+
+## 0. Chuẩn bị
+
+- [ ] Backend chạy, mở được http://127.0.0.1:8000/docs
+- [ ] Frontend chạy, mở được http://localhost:5173
+- [ ] Trang chủ hiện "Đã kết nối backend"
+- [ ] Tạo tài khoản quản trị viên bằng `create_admin.py`
+
+## 1. Đăng ký và đăng nhập
+
+- [ ] Bấm Đăng ký khi form trống: cả ba ô hiện lỗi tiếng Việt ngay dưới ô
+- [ ] Mật khẩu dưới 8 ký tự: báo lỗi ở ô mật khẩu
+- [ ] Hai ô mật khẩu khác nhau: báo "Hai mật khẩu không khớp"
+- [ ] Đăng ký lại bằng email đã tồn tại: báo email đã được sử dụng
+- [ ] Đăng nhập sai mật khẩu: báo sai email hoặc mật khẩu
+- [ ] Đăng nhập đúng: chuyển sang trang Việc làm, thanh trên hiện email và vai trò
+- [ ] Nhấn F5: vẫn đăng nhập, không bị đá về trang đăng nhập
+- [ ] Đăng xuất: quay về trang chủ, thanh trên hiện nút Đăng nhập
+
+## 2. Điều hướng và phân quyền
+
+- [ ] Mở thẳng `/candidate/applications` khi chưa đăng nhập: chuyển về `/login`
+- [ ] Đăng nhập bằng ứng viên rồi mở `/employer/jobs`: hiện trang 403
+- [ ] Đăng nhập bằng ứng viên rồi mở `/admin`: hiện trang 403
+- [ ] Mở `/duong-dan-khong-ton-tai`: hiện trang 404
+- [ ] Thanh điều hướng đổi theo vai trò; chỉ admin thấy mục Quản trị
+- [ ] Nút Back của trình duyệt hoạt động đúng trên mọi trang
+
+## 3. Hồ sơ
+
+- [ ] Ứng viên mới: form hồ sơ trống, không báo lỗi
+- [ ] Để tên toàn khoảng trắng rồi Lưu: báo lỗi ở ô tên
+- [ ] Nhập số điện thoại `abc`: báo lỗi định dạng
+- [ ] Nhập `0901234567`: lưu thành công
+- [ ] Nhập tên có khoảng trắng thừa hai đầu, lưu rồi F5: khoảng trắng đã bị cắt
+- [ ] Nhà tuyển dụng nhập website `example.com`: báo phải có http:// hoặc https://
+- [ ] Nhập `https://example.com`: lưu thành công
+
+## 4. Tin tuyển dụng
+
+- [ ] Nhà tuyển dụng chưa có hồ sơ vào Quản lý tin: hiện nhắc tạo hồ sơ kèm liên kết
+- [ ] Bấm Đăng tin khi form trống: ba ô bắt buộc hiện lỗi
+- [ ] Địa điểm và loại hình là dropdown, không gõ tay được
+- [ ] Đăng tin thành công: tin xuất hiện trong danh sách với nhãn "Đang tuyển"
+- [ ] Bấm Sửa: form nạp đúng dữ liệu cũ, kể cả hai dropdown
+- [ ] Bấm Tạm dừng: nhãn đổi thành "Đã tạm dừng"
+- [ ] Bấm Mở lại: nhãn trở lại "Đang tuyển"
+
+## 5. Tìm kiếm và lọc việc làm
+
+- [ ] Danh sách hiện đúng các tin đang tuyển, không hiện tin đã tạm dừng
+- [ ] Gõ từ khóa rồi bấm Tìm kiếm: kết quả thu hẹp, địa chỉ trên trình duyệt đổi
+- [ ] Chọn địa điểm: kết quả thu hẹp tiếp, giữ nguyên từ khóa
+- [ ] Bấm Back: quay lại kết quả trước đó, ô tìm kiếm khớp lại
+- [ ] Bấm Xóa bộ lọc: về danh sách đầy đủ, ô tìm kiếm trống
+- [ ] Từ khóa không khớp gì: hiện thông báo không tìm thấy kèm nút xóa bộ lọc
+- [ ] Với hơn 10 tin: hiện phân trang, Trang sau hoạt động, nút bị khóa ở trang cuối
+- [ ] Sao chép địa chỉ có bộ lọc, mở ở tab mới: ra đúng kết quả đó
+
+## 6. Ứng tuyển
+
+- [ ] Khách chưa đăng nhập mở chi tiết tin: hiện lời nhắc đăng nhập kèm liên kết
+- [ ] Ứng viên chưa có hồ sơ bấm Ứng tuyển: báo lỗi kèm nút tạo hồ sơ
+- [ ] Ứng viên có hồ sơ bấm Ứng tuyển: nút đổi thành "Đã ứng tuyển"
+- [ ] Quay lại danh sách việc làm: tin đó có nhãn "Đã ứng tuyển"
+- [ ] Trang Đã ứng tuyển: tin xuất hiện với trạng thái "Chờ xem xét"
+- [ ] Bấm Hủy ứng tuyển, xác nhận: tin biến mất khỏi danh sách
+- [ ] Ứng tuyển lại tin vừa hủy: thành công, trạng thái về "Chờ xem xét"
+
+## 7. Duyệt ứng viên
+
+- [ ] Nhà tuyển dụng bấm Xem ứng viên: thấy tên, email, địa điểm của ứng viên
+- [ ] Bấm "Đã chấp nhận": nhãn trạng thái đổi ngay
+- [ ] Ứng viên đăng nhập lại: trang Đã ứng tuyển hiện "Đã được chấp nhận"
+- [ ] Thử "Đã từ chối" và "Đang xem xét": cả hai bên đều đổi đúng
+
+## 8. Tin bị tạm dừng
+
+- [ ] Ứng viên ứng tuyển một tin, sau đó nhà tuyển dụng tạm dừng tin đó
+- [ ] Trang Đã ứng tuyển của ứng viên: hiện nhãn xám "Tin đã tạm dừng" kèm ghi chú
+- [ ] Tiêu đề tin không còn là liên kết
+- [ ] Vẫn bấm được Hủy ứng tuyển
+- [ ] Tin không còn trong danh sách việc làm công khai
+
+## 9. Quản trị
+
+- [ ] Đăng nhập admin: thấy 7 ô số liệu, con số khớp với dữ liệu đang có
+- [ ] Tab Tài khoản: dòng của chính admin hiện "Không thể tự khóa"
+- [ ] Khóa một ứng viên: nhãn đổi thành "Đã khóa"
+- [ ] Đăng nhập bằng tài khoản vừa khóa: báo "Tài khoản đã bị khóa"
+- [ ] Nhà tuyển dụng xem ứng viên của tin: ứng viên bị khóa đã biến mất
+- [ ] Mở khóa lại: ứng viên đó xuất hiện trở lại
+- [ ] Khóa một nhà tuyển dụng: tin của họ biến mất khỏi danh sách việc làm
+- [ ] Ứng viên đã ứng tuyển tin đó: thấy nhãn "Không khả dụng"
+- [ ] Mở khóa nhà tuyển dụng: tin và nhãn trở lại bình thường
+- [ ] Tab Tin tuyển dụng: admin thấy cả tin đã tạm dừng, ẩn và hiện lại được
+
+## 10. Giao diện
+
+- [ ] Thu cửa sổ xuống chiều rộng điện thoại: không có thanh cuộn ngang
+- [ ] Danh sách việc làm chuyển về một cột
+- [ ] Bảng trong trang quản trị cuộn ngang được trong khung riêng
+- [ ] Mọi thông báo lỗi hiển thị nền đỏ, thông báo thành công nền xanh
