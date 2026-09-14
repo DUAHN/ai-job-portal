@@ -1,8 +1,36 @@
+import re
 from datetime import datetime
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.job_options import EMPLOYMENT_TYPES, JOB_LOCATIONS
+
+
+# Số điện thoại Việt Nam, chấp nhận cả dạng +84 và các dấu phân cách.
+PHONE_PATTERN = re.compile(r"^[0-9+\-\s().]{8,20}$")
+
+# Website phải có giao thức để frontend mở được bằng thẻ liên kết.
+WEBSITE_PATTERN = re.compile(r"^https?://\S+$", re.IGNORECASE)
+
+
+# Bỏ khoảng trắng thừa và từ chối chuỗi chỉ toàn khoảng trắng.
+def clean_required_text(value: str, field_label: str) -> str:
+    cleaned = value.strip()
+
+    if not cleaned:
+        raise ValueError(f"{field_label} không được để trống")
+
+    return cleaned
+
+
+# Trường không bắt buộc: chuỗi rỗng được coi như không nhập.
+def clean_optional_text(value: str | None) -> str | None:
+    if value is None:
+        return None
+
+    cleaned = value.strip()
+
+    return cleaned or None
 
 
 # Dữ liệu người dùng gửi khi đăng ký.
@@ -80,6 +108,28 @@ class CandidateProfileUpdate(BaseModel):
     location: str | None = Field(default=None, max_length=150)
     bio: str | None = Field(default=None, max_length=2000)
 
+    @field_validator("full_name")
+    @classmethod
+    def check_full_name(cls, value: str) -> str:
+        return clean_required_text(value, "Họ và tên")
+
+    @field_validator("phone")
+    @classmethod
+    def check_phone(cls, value: str | None) -> str | None:
+        cleaned = clean_optional_text(value)
+
+        if cleaned and not PHONE_PATTERN.match(cleaned):
+            raise ValueError(
+                "Số điện thoại chỉ gồm chữ số và có từ 8 đến 20 ký tự"
+            )
+
+        return cleaned
+
+    @field_validator("location", "bio")
+    @classmethod
+    def trim_optional_fields(cls, value: str | None) -> str | None:
+        return clean_optional_text(value)
+
 
 # Hồ sơ ứng viên được trả về cho frontend.
 class CandidateProfileResponse(BaseModel):
@@ -98,6 +148,28 @@ class EmployerProfileUpdate(BaseModel):
     website: str | None = Field(default=None, max_length=255)
     location: str | None = Field(default=None, max_length=150)
     description: str | None = Field(default=None, max_length=3000)
+
+    @field_validator("company_name")
+    @classmethod
+    def check_company_name(cls, value: str) -> str:
+        return clean_required_text(value, "Tên doanh nghiệp")
+
+    @field_validator("website")
+    @classmethod
+    def check_website(cls, value: str | None) -> str | None:
+        cleaned = clean_optional_text(value)
+
+        if cleaned and not WEBSITE_PATTERN.match(cleaned):
+            raise ValueError(
+                "Website phải bắt đầu bằng http:// hoặc https://"
+            )
+
+        return cleaned
+
+    @field_validator("location", "description")
+    @classmethod
+    def trim_optional_fields(cls, value: str | None) -> str | None:
+        return clean_optional_text(value)
 
 
 # Hồ sơ nhà tuyển dụng được trả về cho frontend.
@@ -118,6 +190,21 @@ class JobCreate(BaseModel):
     requirements: str = Field(min_length=1, max_length=10000)
     location: str | None = Field(default=None, max_length=150)
     employment_type: str | None = Field(default=None, max_length=50)
+
+    @field_validator("title")
+    @classmethod
+    def check_title(cls, value: str) -> str:
+        return clean_required_text(value, "Tiêu đề")
+
+    @field_validator("description")
+    @classmethod
+    def check_description(cls, value: str) -> str:
+        return clean_required_text(value, "Mô tả công việc")
+
+    @field_validator("requirements")
+    @classmethod
+    def check_requirements(cls, value: str) -> str:
+        return clean_required_text(value, "Yêu cầu ứng viên")
 
     # Chỉ chấp nhận các giá trị có trong dropdown, tránh dữ liệu tự do
     # làm hỏng bộ lọc việc làm.

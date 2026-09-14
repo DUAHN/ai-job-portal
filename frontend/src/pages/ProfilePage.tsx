@@ -1,13 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react'
 
 import { useAuth } from '../auth/useAuth'
+import FieldError from '../components/FieldError'
 import { ApiError, apiFetch } from '../lib/api'
+import {
+  collectErrors,
+  fieldClassName,
+  validatePhone,
+  validateRequired,
+  validateWebsite,
+  type FieldErrors,
+} from '../lib/validation'
 import type { CandidateProfile, EmployerProfile } from '../types'
 
 type ProfileResponse = Partial<CandidateProfile> & Partial<EmployerProfile>
-
-const inputClassName =
-  'w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
 
 // Trang hồ sơ dùng chung cho ứng viên và nhà tuyển dụng.
 function ProfilePage() {
@@ -27,6 +33,7 @@ function ProfilePage() {
   const [isSaving, setIsSaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
 
   useEffect(() => {
     let isCancelled = false
@@ -87,9 +94,26 @@ function ProfilePage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setIsSaving(true)
     setErrorMessage('')
     setSuccessMessage('')
+
+    const errors = collectErrors({
+      primaryName: validateRequired(
+        primaryName,
+        isCandidate ? 'Họ và tên' : 'Tên doanh nghiệp',
+      ),
+      contactValue: isCandidate
+        ? validatePhone(contactValue)
+        : validateWebsite(contactValue),
+    })
+
+    setFieldErrors(errors)
+
+    if (Object.keys(errors).length > 0) {
+      return
+    }
+
+    setIsSaving(true)
 
     const requestBody = isCandidate
       ? {
@@ -147,7 +171,7 @@ function ProfilePage() {
       {isLoading ? (
         <p className="mt-4 text-sm text-slate-600">Đang tải hồ sơ...</p>
       ) : (
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
           <div>
             <label
               htmlFor="profile-name"
@@ -159,10 +183,11 @@ function ProfilePage() {
               id="profile-name"
               value={primaryName}
               onChange={(event) => setPrimaryName(event.target.value)}
-              required
               maxLength={isCandidate ? 150 : 200}
-              className={inputClassName}
+              aria-invalid={Boolean(fieldErrors.primaryName)}
+              className={fieldClassName(Boolean(fieldErrors.primaryName))}
             />
+            <FieldError message={fieldErrors.primaryName} />
           </div>
 
           <div>
@@ -179,8 +204,10 @@ function ProfilePage() {
               onChange={(event) => setContactValue(event.target.value)}
               maxLength={isCandidate ? 20 : 255}
               placeholder={isCandidate ? '0901234567' : 'https://example.com'}
-              className={inputClassName}
+              aria-invalid={Boolean(fieldErrors.contactValue)}
+              className={fieldClassName(Boolean(fieldErrors.contactValue))}
             />
+            <FieldError message={fieldErrors.contactValue} />
           </div>
 
           <div>
@@ -195,7 +222,7 @@ function ProfilePage() {
               value={location}
               onChange={(event) => setLocation(event.target.value)}
               maxLength={150}
-              className={inputClassName}
+              className={fieldClassName(false)}
             />
           </div>
 
@@ -212,7 +239,7 @@ function ProfilePage() {
               onChange={(event) => setDetails(event.target.value)}
               maxLength={isCandidate ? 2000 : 3000}
               rows={5}
-              className={inputClassName}
+              className={fieldClassName(false)}
             />
           </div>
 

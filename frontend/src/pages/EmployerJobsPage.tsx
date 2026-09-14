@@ -8,10 +8,14 @@ import {
   getStatusDisplay,
   type ApplicationStatus,
 } from '../lib/applicationStatus'
+import {
+  collectErrors,
+  fieldClassName,
+  validateRequired,
+  type FieldErrors,
+} from '../lib/validation'
+import FieldError from '../components/FieldError'
 import type { EmployerApplication, EmployerJob, JobOptions } from '../types'
-
-const inputClassName =
-  'w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
 
 // Trang nhà tuyển dụng đăng tin, sửa tin và xem ứng viên đã ứng tuyển.
 function EmployerJobsPage() {
@@ -39,6 +43,7 @@ function EmployerJobsPage() {
 
   // Bật khi tin đang sửa có địa điểm hoặc loại hình cũ không còn hợp lệ.
   const [hasLegacyValue, setHasLegacyValue] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
 
   const [applicationsJobId, setApplicationsJobId] = useState<number | null>(
     null,
@@ -130,6 +135,7 @@ function EmployerJobsPage() {
     setEmploymentType('')
     setIsActive(true)
     setHasLegacyValue(false)
+    setFieldErrors({})
   }
 
   function startEditing(job: EmployerJob) {
@@ -151,6 +157,7 @@ function EmployerJobsPage() {
     setEmploymentType(isKnownEmploymentType ? storedEmploymentType : '')
     setIsActive(job.is_active)
     setHasLegacyValue(!isKnownLocation || !isKnownEmploymentType)
+    setFieldErrors({})
     setErrorMessage('')
     setSuccessMessage('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -158,9 +165,22 @@ function EmployerJobsPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setIsSaving(true)
     setErrorMessage('')
     setSuccessMessage('')
+
+    const errors = collectErrors({
+      title: validateRequired(title, 'Tiêu đề'),
+      description: validateRequired(description, 'Mô tả công việc'),
+      requirements: validateRequired(requirements, 'Yêu cầu ứng viên'),
+    })
+
+    setFieldErrors(errors)
+
+    if (Object.keys(errors).length > 0) {
+      return
+    }
+
+    setIsSaving(true)
 
     const jobData = {
       title: title.trim(),
@@ -333,7 +353,7 @@ function EmployerJobsPage() {
           {editingJobId ? 'Sửa tin tuyển dụng' : 'Đăng tin tuyển dụng'}
         </h1>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
           <div>
             <label
               htmlFor="job-title"
@@ -345,10 +365,11 @@ function EmployerJobsPage() {
               id="job-title"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              required
               maxLength={200}
-              className={inputClassName}
+              aria-invalid={Boolean(fieldErrors.title)}
+              className={fieldClassName(Boolean(fieldErrors.title))}
             />
+            <FieldError message={fieldErrors.title} />
           </div>
 
           <div>
@@ -362,11 +383,12 @@ function EmployerJobsPage() {
               id="job-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              required
               maxLength={10000}
               rows={5}
-              className={inputClassName}
+              aria-invalid={Boolean(fieldErrors.description)}
+              className={fieldClassName(Boolean(fieldErrors.description))}
             />
+            <FieldError message={fieldErrors.description} />
           </div>
 
           <div>
@@ -380,11 +402,12 @@ function EmployerJobsPage() {
               id="job-requirements"
               value={requirements}
               onChange={(event) => setRequirements(event.target.value)}
-              required
               maxLength={10000}
               rows={5}
-              className={inputClassName}
+              aria-invalid={Boolean(fieldErrors.requirements)}
+              className={fieldClassName(Boolean(fieldErrors.requirements))}
             />
+            <FieldError message={fieldErrors.requirements} />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -399,7 +422,7 @@ function EmployerJobsPage() {
                 id="job-location"
                 value={location}
                 onChange={(event) => setLocation(event.target.value)}
-                className={inputClassName}
+                className={fieldClassName(false)}
               >
                 <option value="">Không yêu cầu địa điểm</option>
                 {jobOptions.locations.map((option) => (
@@ -421,7 +444,7 @@ function EmployerJobsPage() {
                 id="job-employment-type"
                 value={employmentType}
                 onChange={(event) => setEmploymentType(event.target.value)}
-                className={inputClassName}
+                className={fieldClassName(false)}
               >
                 <option value="">Chưa xác định loại hình</option>
                 {jobOptions.employment_types.map((option) => (
