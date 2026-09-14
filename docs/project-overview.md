@@ -130,11 +130,22 @@ Các bảng đã được thiết kế:
 - `cv_extractions`: kỹ năng, học vấn và kinh nghiệm được trích xuất.
 - `job_matches`: điểm phù hợp, kỹ năng khớp, kỹ năng thiếu và lời giải thích.
 
-Các bảng ứng tuyển, việc làm yêu thích và dữ liệu quản trị sẽ được bổ sung khi phát triển chức năng tương ứng.
+- `job_applications`: đơn ứng tuyển của ứng viên và trạng thái xét duyệt.
+
+Bảng `cvs`, `cv_extractions` và `job_matches` đã có trong mô hình dữ liệu nhưng
+chưa được sử dụng, vì phần CV và AI chưa triển khai.
 
 ## 9. Phạm vi hiện tại
 
 Ưu tiên hoàn thiện sản phẩm ổn định trên máy local.
+
+Phần web nền tảng đã hoàn thiện: xác thực và phân quyền ba vai trò, hồ sơ ứng
+viên và doanh nghiệp, quản lý tin tuyển dụng, tìm kiếm và lọc việc làm, ứng
+tuyển và duyệt ứng viên, trang quản trị. Chi tiết xem `docs/features-and-api.md`.
+
+Giai đoạn tiếp theo là phần CV: ứng viên tải lên file PDF, hệ thống đọc văn bản
+bằng PyMuPDF và lưu vào bảng `cvs`, `cv_extractions`. Sau khi phần CV ổn định
+mới bắt đầu NLP, LLM, so khớp ngữ nghĩa và đề xuất việc làm.
 
 Chưa thực hiện:
 

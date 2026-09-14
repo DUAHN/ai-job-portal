@@ -1,59 +1,188 @@
 # AI Job Portal
 
-Website tìm kiếm và tuyển dụng việc làm tích hợp AI để phân tích CV, đánh giá mức độ phù hợp và đề xuất việc làm.
+Hệ thống đánh giá CV và đề xuất công việc phù hợp cho ứng viên, sử dụng mô hình
+ngôn ngữ lớn và xử lý ngôn ngữ tự nhiên.
 
-## Vai trò người dùng
+Kho mã này là phần web nền tảng của đề tài. Các chức năng AI (đọc CV, trích xuất
+thông tin, so khớp ngữ nghĩa, đề xuất việc làm) sẽ được xây dựng ở giai đoạn sau,
+trên đúng nền tảng này.
 
-- Ứng viên
-- Nhà tuyển dụng
-- Quản trị viên
+## Trạng thái hiện tại
+
+Phần web cơ bản đã hoàn thiện:
+
+- Đăng ký, đăng nhập, đăng xuất bằng JWT; mật khẩu băm bằng Argon2.
+- Ba vai trò: ứng viên, nhà tuyển dụng, quản trị viên.
+- Hồ sơ ứng viên và hồ sơ doanh nghiệp.
+- Nhà tuyển dụng đăng, sửa, tạm dừng và mở lại tin tuyển dụng.
+- Tìm kiếm, lọc theo địa điểm và loại hình, phân trang danh sách việc làm.
+- Ứng viên ứng tuyển, xem danh sách đã ứng tuyển và hủy ứng tuyển.
+- Nhà tuyển dụng duyệt hoặc từ chối ứng viên; ứng viên thấy trạng thái thật.
+- Quản trị viên xem số liệu tổng quan, khóa tài khoản và ẩn tin tuyển dụng.
+- Điều hướng nhiều trang, chặn truy cập theo vai trò, trang 403 và 404.
+- Kiểm tra dữ liệu nhập ở cả giao diện và API.
+
+Chưa thực hiện: đọc CV, NLP, LLM, so khớp ngữ nghĩa, đề xuất việc làm, Docker,
+CI/CD, triển khai online.
 
 ## Công nghệ
 
-- Frontend: React, TypeScript, Vite và Tailwind CSS
-- Backend: Python và FastAPI
-- Database: SQLite
-- AI: PyMuPDF và Sentence Transformers
+| Thành phần | Công nghệ |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS, React Router |
+| Backend | Python, FastAPI, SQLAlchemy |
+| Database | SQLite |
+| Xác thực | Argon2, JWT |
+| Kiểm thử | pytest |
 
-## Chạy backend
+## Cấu trúc thư mục
+
+```
+backend/
+  app/
+    config.py          Đọc biến môi trường
+    database.py        Kết nối và phiên làm việc với database
+    dependencies.py    Xác thực và kiểm tra vai trò
+    security.py        Băm mật khẩu và tạo, đọc JWT
+    models.py          Bảng dữ liệu
+    schemas.py         Kiểu dữ liệu vào ra và quy tắc kiểm tra
+    job_options.py     Danh sách địa điểm và loại hình cố định
+    routers/           Các nhóm API
+  tests/               Kiểm thử tự động
+  create_admin.py      Tạo tài khoản quản trị viên
+frontend/
+  src/
+    lib/               Gọi API, quy tắc kiểm tra, nhãn trạng thái
+    auth/              Trạng thái đăng nhập dùng chung
+    components/        Khung trang, chặn theo vai trò, thành phần nhỏ
+    pages/             Các trang của website
+    types.ts           Kiểu dữ liệu dùng chung
+docs/                  Tài liệu đề tài và kiểm thử
+```
+
+## Cài đặt lần đầu
+
+Yêu cầu: Python 3.12 trở lên và Node.js 20 trở lên.
+
+### Backend
 
 Mở terminal tại thư mục `backend`:
 
 ```powershell
-.venv\Scripts\python.exe -m fastapi dev app\main.py
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Các địa chỉ:
+Tạo file `backend\.env` dựa trên `backend\.env.example`. Sinh khóa ngẫu nhiên cho
+`SECRET_KEY`:
 
-- API: http://127.0.0.1:8000
-- Kiểm tra trạng thái: http://127.0.0.1:8000/health
-- Tài liệu API: http://127.0.0.1:8000/docs
+```powershell
+.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(32))"
+```
 
-## Cấu hình frontend
+### Frontend
 
-Tạo file `frontend/.env.local` dựa trên `frontend/.env.example`:
+Mở terminal tại thư mục `frontend`:
+
+```powershell
+npm.cmd install
+```
+
+Tạo file `frontend\.env.local` dựa trên `frontend\.env.example`:
 
 ```env
 VITE_API_URL=http://127.0.0.1:8000
 ```
 
-## Chạy frontend
+## Chạy hệ thống
 
-Mở terminal khác tại thư mục `frontend`:
+Cần hai terminal chạy song song.
+
+Backend, tại thư mục `backend`:
+
+```powershell
+.venv\Scripts\python.exe -m fastapi dev app\main.py
+```
+
+Frontend, tại thư mục `frontend`:
 
 ```powershell
 npm.cmd run dev
 ```
 
-Mở website tại http://localhost:5173.
+| Địa chỉ | Nội dung |
+|---|---|
+| http://localhost:5173 | Website |
+| http://127.0.0.1:8000 | API |
+| http://127.0.0.1:8000/docs | Tài liệu API tự động |
+| http://127.0.0.1:8000/health | Kiểm tra backend còn sống |
 
-## Kiểm tra frontend
+Database `backend\job_portal.db` được tạo tự động khi backend khởi động lần đầu.
+Xóa file này là làm sạch toàn bộ dữ liệu; backend sẽ tạo lại bảng rỗng ở lần
+khởi động sau.
+
+## Tài khoản quản trị viên
+
+Đăng ký công khai chỉ cho phép vai trò ứng viên và nhà tuyển dụng. Tài khoản quản
+trị viên được tạo bằng script, tại thư mục `backend`:
+
+```powershell
+.venv\Scripts\python.exe create_admin.py
+```
+
+Script hỏi email và mật khẩu. Nếu email đã tồn tại, tài khoản đó được nâng lên
+quyền quản trị viên và đặt lại mật khẩu.
+
+## Kiểm thử
+
+Backend, tại thư mục `backend`:
+
+```powershell
+.venv\Scripts\python.exe -m pytest -q
+```
+
+Frontend, tại thư mục `frontend`:
 
 ```powershell
 npm.cmd run lint
 npm.cmd run build
 ```
 
-## Trạng thái
+Danh sách kiểm thử thủ công nằm ở `docs/manual-testing-checklist.md`.
 
-Đã hoàn thành nền móng frontend–backend và kết nối API kiểm tra trạng thái.
+## Biến môi trường
+
+`backend\.env`:
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `SECRET_KEY` | *(bắt buộc)* | Khóa ký JWT |
+| `ALGORITHM` | `HS256` | Thuật toán ký JWT |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Thời hạn token |
+| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Các địa chỉ frontend được phép gọi API |
+
+`frontend\.env.local`:
+
+| Biến | Ý nghĩa |
+|---|---|
+| `VITE_API_URL` | Địa chỉ backend |
+
+## Không đưa lên GitHub
+
+- `backend\.env`
+- `backend\job_portal.db`
+- `frontend\.env.local`
+- File CV thật và mọi dữ liệu cá nhân của ứng viên
+- Thư mục `uploads/`
+
+Các mục trên đã được khai báo trong `.gitignore`.
+
+## Tài liệu
+
+| File | Nội dung |
+|---|---|
+| `docs/project-scope.md` | Phạm vi đề tài |
+| `docs/project-overview.md` | Tổng quan mục tiêu, vai trò và quy trình AI dự kiến |
+| `docs/features-and-api.md` | Chức năng, ma trận phân quyền và danh sách API |
+| `docs/testing.md` | Cách chạy và phạm vi kiểm thử tự động |
+| `docs/manual-testing-checklist.md` | Danh sách kiểm tra thủ công trên trình duyệt |

@@ -6,19 +6,25 @@ dist/
 __pycache__/
 *.pyc
 .venv/
-backend/job_portal.db
-backend/.env
+venv/
+.pytest_cache/
 
-# Environment variables
+# Biến môi trường
 .env
 .env.*
 !.env.example
 
-# Database and uploaded files
+# Database và file người dùng tải lên
 *.db
+*.db-wal
+*.db-shm
 uploads/
 
-# Editor and operating system
+# Trình soạn thảo và hệ điều hành
 .vscode/
+.idea/
 .DS_Store
 Thumbs.db
+
+# Log
+*.log
