@@ -1,132 +1,15 @@
-import os
-
-# Khóa này chỉ dùng trong môi trường kiểm thử.
-os.environ.setdefault(
-    "SECRET_KEY",
-    "test-secret-key-not-for-production",
+from tests.helpers import (
+    create_admin,
+    create_candidate_and_apply,
+    create_employer,
+    create_employer_with_job,
+    create_job,
+    register_and_login,
+    set_user_active,
 )
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
-from app.database import Base, get_db
-from app.main import app
-from app.models import User, UserRole
-
-
-# Mỗi lần chạy dùng một database SQLite riêng trong bộ nhớ.
-@pytest.fixture()
-def context():
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    TestingSessionLocal = sessionmaker(
-        autocommit=False,
-        autoflush=False,
-        bind=engine,
-    )
-    Base.metadata.create_all(bind=engine)
-
-    def override_get_db():
-        database_session = TestingSessionLocal()
-
-        try:
-            yield database_session
-        finally:
-            database_session.close()
-
-    previous_override = app.dependency_overrides.get(get_db)
-    app.dependency_overrides[get_db] = override_get_db
-
-    with TestClient(app) as test_client:
-        yield test_client, TestingSessionLocal
-
-    if previous_override is None:
-        app.dependency_overrides.pop(get_db, None)
-    else:
-        app.dependency_overrides[get_db] = previous_override
-
-    Base.metadata.drop_all(bind=engine)
-
-
-def register_and_login(client, email: str, role: str) -> dict[str, str]:
-    client.post(
-        "/auth/register",
-        json={"email": email, "password": "Password123!", "role": role},
-    )
-
-    login_response = client.post(
-        "/auth/login",
-        json={"email": email, "password": "Password123!"},
-    )
-
-    return {
-        "Authorization": f"Bearer {login_response.json()['access_token']}"
-    }
-
-
-# Đăng ký công khai không cho tạo admin, nên phải nâng quyền trực tiếp
-# trong database giống như script create_admin.py làm.
-def create_admin(client, session_factory, email: str) -> dict[str, str]:
-    register_and_login(client, email, "candidate")
-
-    database_session = session_factory()
-
-    try:
-        user = database_session.scalar(
-            select(User).where(User.email == email)
-        )
-        user.role = UserRole.ADMIN.value
-        database_session.commit()
-    finally:
-        database_session.close()
-
-    login_response = client.post(
-        "/auth/login",
-        json={"email": email, "password": "Password123!"},
-    )
-
-    return {
-        "Authorization": f"Bearer {login_response.json()['access_token']}"
-    }
-
-
-def create_employer_with_job(client, email: str, company_name: str) -> int:
-    headers = register_and_login(client, email, "employer")
-
-    client.put(
-        "/employer/profile",
-        json={
-            "company_name": company_name,
-            "website": None,
-            "location": None,
-            "description": None,
-        },
-        headers=headers,
-    )
-
-    job_response = client.post(
-        "/employer/jobs",
-        json={
-            "title": "Business Analyst",
-            "description": "Phan tich nghiep vu",
-            "requirements": "Biet ve BA",
-            "location": "Hà Nội",
-            "employment_type": "Toàn thời gian",
-        },
-        headers=headers,
-    )
-
-    return job_response.json()["id"]
-
-
-def test_public_registration_cannot_create_admin(context):
-    client, _ = context
+def test_public_registration_cannot_create_admin(client):
 
     response = client.post(
         "/auth/register",
@@ -140,8 +23,7 @@ def test_public_registration_cannot_create_admin(context):
     assert response.status_code == 422
 
 
-def test_candidate_and_employer_are_blocked_from_admin_routes(context):
-    client, _ = context
+def test_candidate_and_employer_are_blocked_from_admin_routes(client):
 
     candidate_headers = register_and_login(
         client,
@@ -163,11 +45,10 @@ def test_candidate_and_employer_are_blocked_from_admin_routes(context):
     assert client.get("/admin/users").status_code == 401
 
 
-def test_overview_counts_users_jobs_and_applications(context):
-    client, session_factory = context
+def test_overview_counts_users_jobs_and_applications(client, session_factory):
 
     admin_headers = create_admin(client, session_factory, "admin@example.com")
-    job_id = create_employer_with_job(
+    _, job_id = create_employer_with_job(
         client,
         "hr@example.com",
         "Acme Co",
@@ -204,8 +85,7 @@ def test_overview_counts_users_jobs_and_applications(context):
     assert overview["locked_user_count"] == 0
 
 
-def test_admin_locks_account_and_login_is_refused(context):
-    client, session_factory = context
+def test_admin_locks_account_and_login_is_refused(client, session_factory):
 
     admin_headers = create_admin(client, session_factory, "admin@example.com")
     register_and_login(client, "victim@example.com", "candidate")
@@ -243,8 +123,7 @@ def test_admin_locks_account_and_login_is_refused(context):
     assert allowed_login.status_code == 200
 
 
-def test_admin_cannot_lock_own_account(context):
-    client, session_factory = context
+def test_admin_cannot_lock_own_account(client, session_factory):
 
     admin_headers = create_admin(client, session_factory, "admin@example.com")
     me = client.get("/auth/me", headers=admin_headers).json()
@@ -258,11 +137,10 @@ def test_admin_cannot_lock_own_account(context):
     assert response.status_code == 409
 
 
-def test_admin_sees_all_jobs_and_can_hide_one(context):
-    client, session_factory = context
+def test_admin_sees_all_jobs_and_can_hide_one(client, session_factory):
 
     admin_headers = create_admin(client, session_factory, "admin@example.com")
-    job_id = create_employer_with_job(client, "hr@example.com", "Acme Co")
+    _, job_id = create_employer_with_job(client, "hr@example.com", "Acme Co")
 
     jobs = client.get("/admin/jobs", headers=admin_headers).json()
     assert len(jobs) == 1
@@ -289,8 +167,7 @@ def test_admin_sees_all_jobs_and_can_hide_one(context):
     assert client.get("/jobs").json()["total"] == 1
 
 
-def test_missing_user_and_job_return_not_found(context):
-    client, session_factory = context
+def test_missing_user_and_job_return_not_found(client, session_factory):
 
     admin_headers = create_admin(client, session_factory, "admin@example.com")
 
@@ -312,36 +189,7 @@ def test_missing_user_and_job_return_not_found(context):
     )
 
 
-def create_candidate_and_apply(client, email: str, job_id: int) -> None:
-    headers = register_and_login(client, email, "candidate")
-
-    client.put(
-        "/candidate/profile",
-        json={
-            "full_name": f"Ung vien {email}",
-            "phone": None,
-            "location": None,
-            "bio": None,
-        },
-        headers=headers,
-    )
-
-    client.post(f"/candidate/applications/{job_id}", headers=headers)
-
-
-def lock_user(client, admin_headers, email: str, is_active: bool) -> None:
-    users = client.get("/admin/users", headers=admin_headers).json()
-    target = next(user for user in users if user["email"] == email)
-
-    client.put(
-        f"/admin/users/{target['id']}/status",
-        json={"is_active": is_active},
-        headers=admin_headers,
-    )
-
-
-def test_locked_candidate_disappears_from_employer_applicant_list(context):
-    client, session_factory = context
+def test_locked_candidate_disappears_from_employer_applicant_list(client, session_factory):
 
     admin_headers = create_admin(client, session_factory, "admin@example.com")
     employer_headers = register_and_login(client, "hr@example.com", "employer")
@@ -376,7 +224,7 @@ def test_locked_candidate_disappears_from_employer_applicant_list(context):
     ).json()
     assert len(applicants) == 2
 
-    lock_user(client, admin_headers, "a@example.com", False)
+    set_user_active(client, admin_headers, "a@example.com", False)
 
     applicants = client.get(
         f"/employer/jobs/{job_id}/applications",
@@ -386,7 +234,7 @@ def test_locked_candidate_disappears_from_employer_applicant_list(context):
     assert applicants[0]["email"] == "b@example.com"
 
     # Mở khóa thì đơn cũ hiện lại, không bị mất.
-    lock_user(client, admin_headers, "a@example.com", True)
+    set_user_active(client, admin_headers, "a@example.com", True)
 
     applicants = client.get(
         f"/employer/jobs/{job_id}/applications",
@@ -395,33 +243,31 @@ def test_locked_candidate_disappears_from_employer_applicant_list(context):
     assert len(applicants) == 2
 
 
-def test_locked_employer_jobs_disappear_from_public_pages(context):
-    client, session_factory = context
+def test_locked_employer_jobs_disappear_from_public_pages(client, session_factory):
 
     admin_headers = create_admin(client, session_factory, "admin@example.com")
-    job_id = create_employer_with_job(client, "hr@example.com", "Acme Co")
+    _, job_id = create_employer_with_job(client, "hr@example.com", "Acme Co")
 
     assert client.get("/jobs").json()["total"] == 1
     assert client.get(f"/jobs/{job_id}").status_code == 200
     assert client.get("/jobs/filters").json()["locations"] == ["Hà Nội"]
 
-    lock_user(client, admin_headers, "hr@example.com", False)
+    set_user_active(client, admin_headers, "hr@example.com", False)
 
     assert client.get("/jobs").json()["total"] == 0
     assert client.get(f"/jobs/{job_id}").status_code == 404
     assert client.get("/jobs/filters").json()["locations"] == []
 
-    lock_user(client, admin_headers, "hr@example.com", True)
+    set_user_active(client, admin_headers, "hr@example.com", True)
 
     assert client.get("/jobs").json()["total"] == 1
     assert client.get(f"/jobs/{job_id}").status_code == 200
 
 
-def test_candidate_sees_unavailable_when_employer_is_locked(context):
-    client, session_factory = context
+def test_candidate_sees_unavailable_when_employer_is_locked(client, session_factory):
 
     admin_headers = create_admin(client, session_factory, "admin@example.com")
-    job_id = create_employer_with_job(client, "hr@example.com", "Acme Co")
+    _, job_id = create_employer_with_job(client, "hr@example.com", "Acme Co")
 
     candidate_headers = register_and_login(
         client,
@@ -449,7 +295,7 @@ def test_candidate_sees_unavailable_when_employer_is_locked(context):
     ).json()
     assert applications[0]["job_availability"] == "available"
 
-    lock_user(client, admin_headers, "hr@example.com", False)
+    set_user_active(client, admin_headers, "hr@example.com", False)
 
     applications = client.get(
         "/candidate/applications",
@@ -458,7 +304,7 @@ def test_candidate_sees_unavailable_when_employer_is_locked(context):
     assert len(applications) == 1
     assert applications[0]["job_availability"] == "unavailable"
 
-    lock_user(client, admin_headers, "hr@example.com", True)
+    set_user_active(client, admin_headers, "hr@example.com", True)
 
     applications = client.get(
         "/candidate/applications",
@@ -467,8 +313,7 @@ def test_candidate_sees_unavailable_when_employer_is_locked(context):
     assert applications[0]["job_availability"] == "available"
 
 
-def test_paused_job_reports_paused_not_unavailable(context):
-    client, session_factory = context
+def test_paused_job_reports_paused_not_unavailable(client, session_factory):
 
     create_admin(client, session_factory, "admin@example.com")
     employer_headers = register_and_login(client, "hr@example.com", "employer")
@@ -534,13 +379,12 @@ def test_paused_job_reports_paused_not_unavailable(context):
     assert applications[0]["job_availability"] == "paused"
 
 
-def test_cannot_apply_to_job_of_locked_employer(context):
-    client, session_factory = context
+def test_cannot_apply_to_job_of_locked_employer(client, session_factory):
 
     admin_headers = create_admin(client, session_factory, "admin@example.com")
-    job_id = create_employer_with_job(client, "hr@example.com", "Acme Co")
+    _, job_id = create_employer_with_job(client, "hr@example.com", "Acme Co")
 
-    lock_user(client, admin_headers, "hr@example.com", False)
+    set_user_active(client, admin_headers, "hr@example.com", False)
 
     candidate_headers = register_and_login(
         client,
