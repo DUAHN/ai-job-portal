@@ -132,8 +132,9 @@ Các bảng đã được thiết kế:
 
 - `job_applications`: đơn ứng tuyển của ứng viên và trạng thái xét duyệt.
 
-Bảng `cvs`, `cv_extractions` và `job_matches` đã có trong mô hình dữ liệu nhưng
-chưa được sử dụng, vì phần CV và AI chưa triển khai.
+Bảng `cvs` đã được sử dụng từ giai đoạn CV. Hai bảng `cv_extractions` và
+`job_matches` đã có trong mô hình dữ liệu nhưng chưa được sử dụng, vì phần AI
+chưa triển khai.
 
 ## 9. Phạm vi hiện tại
 
@@ -143,9 +144,14 @@ Phần web nền tảng đã hoàn thiện: xác thực và phân quyền ba vai
 viên và doanh nghiệp, quản lý tin tuyển dụng, tìm kiếm và lọc việc làm, ứng
 tuyển và duyệt ứng viên, trang quản trị. Chi tiết xem `docs/features-and-api.md`.
 
-Giai đoạn tiếp theo là phần CV: ứng viên tải lên file PDF, hệ thống đọc văn bản
-bằng PyMuPDF và lưu vào bảng `cvs`, `cv_extractions`. Sau khi phần CV ổn định
-mới bắt đầu NLP, LLM, so khớp ngữ nghĩa và đề xuất việc làm.
+Phần CV đã hoàn thiện: ứng viên tải lên file PDF, hệ thống kiểm tra file, lưu vào
+thư mục local, đọc văn bản bằng PyMuPDF và lưu vào bảng `cvs`. Mỗi ứng viên giữ
+một CV, xem được nội dung đã đọc, tải lại file gốc và xóa CV. Chi tiết xem
+`docs/features-and-api.md`.
+
+Giai đoạn tiếp theo là NLP và Information Extraction: từ văn bản trong bảng `cvs`
+trích xuất kỹ năng, học vấn, kinh nghiệm vào bảng `cv_extractions`. Sau đó mới
+tới Sentence Transformers, so khớp ngữ nghĩa, đề xuất việc làm và LLM.
 
 Chưa thực hiện:
 

@@ -99,7 +99,22 @@ backend, xóa `backend/job_portal.db`, khởi động lại backend.
 - [ ] Mở khóa nhà tuyển dụng: tin và nhãn trở lại bình thường
 - [ ] Tab Tin tuyển dụng: admin thấy cả tin đã tạm dừng, ẩn và hiện lại được
 
-## 10. Giao diện
+## 10. CV của ứng viên
+
+- [ ] Ứng viên chưa có hồ sơ mở trang CV của tôi: hiện nhắc tạo hồ sơ kèm liên kết
+- [ ] Chọn một file `.docx` rồi Tải lên: báo lỗi ngay dưới ô chọn file, không gửi lên server
+- [ ] Chọn file PDF lớn hơn 5 MB: báo vượt quá dung lượng cho phép
+- [ ] Tải lên PDF xuất từ Word: badge xanh "Đã đọc được nội dung", nội dung text hiện bên dưới
+- [ ] Tải lên PDF dạng ảnh hoặc bản scan: badge vàng "Chưa đọc được chữ" kèm lời giải thích
+- [ ] Tải lên file thứ hai: thông tin đổi sang file mới, chỉ còn một CV
+- [ ] Kiểm tra `backend\uploads\cvs`: chỉ còn đúng một file, tên là chuỗi ngẫu nhiên
+- [ ] Bấm Tải file PDF về: file tải xuống mở được và đúng tên gốc
+- [ ] Bấm Xóa CV rồi xác nhận: trang báo chưa có CV, file trong thư mục uploads cũng biến mất
+- [ ] Đăng nhập bằng nhà tuyển dụng: thanh điều hướng không có mục CV của tôi
+- [ ] Nhà tuyển dụng mở thẳng `/candidate/cv`: hiện trang 403
+- [ ] Source Control của VS Code không hiện thư mục `uploads`
+
+## 11. Giao diện
 
 - [ ] Thu cửa sổ xuống chiều rộng điện thoại: không có thanh cuộn ngang
 - [ ] Danh sách việc làm chuyển về một cột
