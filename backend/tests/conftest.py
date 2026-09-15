@@ -12,6 +12,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app import config
 from app.database import Base, get_db
 from app.main import app
 
@@ -57,3 +58,12 @@ def client(session_factory):
         app.dependency_overrides.pop(get_db, None)
     else:
         app.dependency_overrides[get_db] = previous_override
+
+
+# Không test nào được ghi file vào thư mục uploads thật của dự án.
+@pytest.fixture(autouse=True)
+def cv_upload_dir(tmp_path, monkeypatch):
+    directory = tmp_path / "cvs"
+    monkeypatch.setattr(config, "CV_UPLOAD_DIR", directory)
+
+    return directory
