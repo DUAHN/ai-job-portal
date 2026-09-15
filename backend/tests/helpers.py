@@ -1,5 +1,6 @@
 """Các hàm dựng dữ liệu dùng chung cho nhiều file kiểm thử."""
 
+import pymupdf
 from sqlalchemy import select
 
 from app.models import User, UserRole
@@ -190,3 +191,47 @@ def pause_job(
         },
         headers=headers,
     )
+
+
+# ---------------------------------------------------------------------------
+# Tạo file PDF giả ngay trong test. Không bao giờ dùng CV thật.
+# ---------------------------------------------------------------------------
+
+# PDF một trang có chữ.
+def build_pdf_bytes(text: str = "Nguyen Van A\nBusiness Analyst") -> bytes:
+    document = pymupdf.open()
+    page = document.new_page()
+
+    if text:
+        page.insert_text((72, 72), text)
+
+    pdf_bytes = document.tobytes()
+    document.close()
+
+    return pdf_bytes
+
+
+# PDF một trang trắng, không có chữ nào, giống CV dạng ảnh scan.
+def build_pdf_without_text_bytes() -> bytes:
+    return build_pdf_bytes("")
+
+
+# PDF hợp lệ nhưng cần mật khẩu mới mở được.
+def build_encrypted_pdf_bytes(password: str = "mat-khau") -> bytes:
+    document = pymupdf.open()
+    page = document.new_page()
+    page.insert_text((72, 72), "Nguyen Van A")
+
+    pdf_bytes = document.tobytes(
+        encryption=pymupdf.PDF_ENCRYPT_AES_256,
+        user_pw=password,
+        owner_pw=password,
+    )
+    document.close()
+
+    return pdf_bytes
+
+
+# File hỏng: có header PDF nhưng phần nội dung không đọc được.
+def build_broken_pdf_bytes() -> bytes:
+    return b"%PDF-1.7\nnoi dung bi hong khong phai cau truc PDF"
