@@ -17,6 +17,7 @@ function buildNavItems(role: string | null): NavItem[] {
 
   if (role === 'candidate') {
     items.push({ to: '/candidate/applications', label: 'Đã ứng tuyển' })
+    items.push({ to: '/candidate/cv', label: 'CV của tôi' })
     items.push({ to: '/profile', label: 'Hồ sơ' })
   }
 

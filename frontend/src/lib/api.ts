@@ -83,3 +83,68 @@ export async function apiFetch<T>(
 
   return (await response.json()) as T
 }
+
+// Tải file lên backend. Không tự đặt Content-Type để trình duyệt tự thêm
+// boundary cho multipart/form-data.
+export async function apiUpload<T>(
+  path: string,
+  file: File,
+  options: { token?: string | null } = {},
+): Promise<T> {
+  const { token } = options
+
+  const formData = new FormData()
+  formData.append('file', file)
+
+  const headers: Record<string, string> = {}
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
+  let response: Response
+
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    })
+  } catch {
+    throw new ApiError(0, 'Không thể kết nối tới máy chủ.')
+  }
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await readErrorMessage(response))
+  }
+
+  return (await response.json()) as T
+}
+
+// Tải file từ backend về dưới dạng Blob để trình duyệt lưu lại.
+export async function apiDownload(
+  path: string,
+  options: { token?: string | null } = {},
+): Promise<Blob> {
+  const { token } = options
+
+  const headers: Record<string, string> = {}
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
+  let response: Response
+
+  try {
+    response = await fetch(`${API_URL}${path}`, { headers })
+  } catch {
+    throw new ApiError(0, 'Không thể kết nối tới máy chủ.')
+  }
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await readErrorMessage(response))
+  }
+
+  return await response.blob()
+}
