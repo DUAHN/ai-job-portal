@@ -359,3 +359,26 @@ class CVResponse(BaseModel):
 # Thông tin CV kèm nội dung văn bản đã đọc được từ PDF.
 class CVDetailResponse(CVResponse):
     extracted_text: str | None
+
+
+# Kết quả trích xuất thông tin có cấu trúc từ văn bản CV.
+class CVExtractionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    cv_id: int
+
+    skills: list[str]
+
+    # Mỗi mục học vấn gồm institution, degree, time_period, details.
+    education: list[dict[str, str]]
+
+    # Mỗi mục kinh nghiệm gồm position, company, time_period, details.
+    experience: list[dict[str, str]]
+
+    professional_summary: str | None
+
+    # Tên phương pháp trích xuất, dùng để so sánh khi đổi sang LLM.
+    model_name: str | None
+
+    extracted_at: datetime

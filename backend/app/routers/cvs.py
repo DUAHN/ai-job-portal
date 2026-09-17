@@ -11,10 +11,11 @@ from fastapi import (
     status,
 )
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app import config, cv_storage
+from app.cv_extract import extract_from_text
 from app.cv_text import (
     STATUS_ENCRYPTED,
     STATUS_FAILED,
@@ -22,8 +23,8 @@ from app.cv_text import (
 )
 from app.database import get_db
 from app.dependencies import candidate_required
-from app.models import CV, CandidateProfile, User
-from app.schemas import CVDetailResponse, CVResponse
+from app.models import CV, CVExtraction, CandidateProfile, User
+from app.schemas import CVDetailResponse, CVExtractionResponse, CVResponse
 
 
 router = APIRouter(
@@ -68,6 +69,53 @@ def get_current_cv(
         )
 
     return cv
+
+
+# Xóa kết quả trích xuất cũ của một CV, dùng khi trích xuất lại hoặc xóa CV.
+def delete_extraction(cv_id: int, database_session: Session) -> None:
+    database_session.execute(
+        delete(CVExtraction).where(CVExtraction.cv_id == cv_id)
+    )
+    database_session.flush()
+
+
+# Chạy trích xuất cho một CV và lưu lại kết quả mới nhất.
+# Mỗi CV chỉ giữ một bản ghi nên bản cũ luôn bị thay thế.
+def run_extraction(cv: CV, database_session: Session) -> CVExtraction:
+    delete_extraction(cv.id, database_session)
+
+    result = extract_from_text(cv.extracted_text)
+
+    extraction = CVExtraction(
+        cv_id=cv.id,
+        skills=result["skills"],
+        education=result["education"],
+        experience=result["experience"],
+        professional_summary=result["professional_summary"],
+        model_name=result["model_name"],
+    )
+
+    database_session.add(extraction)
+
+    return extraction
+
+
+# Lấy kết quả trích xuất của CV đang xét.
+def get_current_extraction(
+    cv: CV,
+    database_session: Session,
+) -> CVExtraction:
+    extraction = database_session.scalar(
+        select(CVExtraction).where(CVExtraction.cv_id == cv.id)
+    )
+
+    if not extraction:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="CV chưa được trích xuất thông tin",
+        )
+
+    return extraction
 
 
 # Kiểm tra file người dùng gửi lên và trả về nội dung file.
@@ -147,6 +195,7 @@ def upload_cv(
 
     if previous_cv:
         cv_storage.delete_cv_file(previous_cv.file_path)
+        delete_extraction(previous_cv.id, database_session)
         database_session.delete(previous_cv)
         database_session.flush()
 
@@ -161,6 +210,11 @@ def upload_cv(
     )
 
     database_session.add(cv)
+    database_session.flush()
+
+    # Trích xuất ngay trong request giống như bước đọc văn bản ở trên.
+    run_extraction(cv, database_session)
+
     database_session.commit()
     database_session.refresh(cv)
 
@@ -216,7 +270,43 @@ def delete_cv(
     cv = get_current_cv(profile, database_session)
 
     cv_storage.delete_cv_file(cv.file_path)
+    delete_extraction(cv.id, database_session)
     database_session.delete(cv)
     database_session.commit()
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# Xem kết quả trích xuất thông tin của CV hiện tại.
+@router.get(
+    "/cv/extraction",
+    response_model=CVExtractionResponse,
+)
+def read_cv_extraction(
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+) -> CVExtraction:
+    profile = get_candidate_profile(current_user, database_session)
+    cv = get_current_cv(profile, database_session)
+
+    return get_current_extraction(cv, database_session)
+
+
+# Trích xuất lại cho CV hiện tại, kết quả mới đè lên kết quả cũ.
+@router.post(
+    "/cv/extraction",
+    response_model=CVExtractionResponse,
+)
+def rerun_cv_extraction(
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+) -> CVExtraction:
+    profile = get_candidate_profile(current_user, database_session)
+    cv = get_current_cv(profile, database_session)
+
+    extraction = run_extraction(cv, database_session)
+
+    database_session.commit()
+    database_session.refresh(extraction)
+
+    return extraction
