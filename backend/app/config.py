@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -25,3 +26,19 @@ CORS_ORIGINS = [
     for origin in os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",")
     if origin.strip()
 ]
+
+# Thư mục gốc của backend, dùng để tính các đường dẫn mặc định.
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+# Nơi lưu file CV trên máy. Thư mục uploads đã được .gitignore bỏ qua.
+CV_UPLOAD_DIR = Path(
+    os.getenv("CV_UPLOAD_DIR", str(BACKEND_DIR / "uploads" / "cvs"))
+)
+
+# Dung lượng tối đa cho một file CV.
+CV_MAX_SIZE_MB = int(os.getenv("CV_MAX_SIZE_MB", "5"))
+CV_MAX_SIZE_BYTES = CV_MAX_SIZE_MB * 1024 * 1024
+
+# Giai đoạn này chỉ nhận PDF.
+CV_ALLOWED_EXTENSIONS = {".pdf"}
+CV_ALLOWED_CONTENT_TYPES = {"application/pdf"}

@@ -15,7 +15,7 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-Toàn bộ 60 kiểm thử backend phải pass, lint không báo lỗi và build thành công
+Toàn bộ 101 kiểm thử backend phải pass, lint không báo lỗi và build thành công
 trước khi commit.
 
 ## Cách tổ chức
@@ -24,10 +24,14 @@ Mỗi kiểm thử chạy trên một database SQLite riêng nằm trong bộ nh
 và xóa đi sau mỗi lần chạy. Database thật `backend/job_portal.db` không bị đụng
 tới.
 
+File CV trong kiểm thử cũng vậy: fixture `cv_upload_dir` trong `conftest.py` tự
+động trỏ thư mục lưu CV sang thư mục tạm của pytest, nên không kiểm thử nào ghi
+vào `backend/uploads/`.
+
 | File | Nội dung |
 |---|---|
 | `tests/conftest.py` | Fixture `client` và `session_factory` dùng chung, pytest tự nạp |
-| `tests/helpers.py` | Các hàm dựng dữ liệu: tạo tài khoản, hồ sơ, tin tuyển dụng, đơn ứng tuyển |
+| `tests/helpers.py` | Các hàm dựng dữ liệu: tạo tài khoản, hồ sơ, tin tuyển dụng, đơn ứng tuyển, và tạo file PDF giả |
 
 ## Phạm vi
 
@@ -40,6 +44,9 @@ tới.
 | `test_public_jobs.py` | 12 | Tìm kiếm theo tiêu đề, mô tả, yêu cầu, tên doanh nghiệp; lọc đơn và lọc kết hợp; phân trang không trùng dữ liệu; tin tạm dừng bị loại khỏi kết quả và dropdown; tham số phân trang sai; danh sách giá trị cố định và việc từ chối giá trị lạ |
 | `test_application_status.py` | 7 | Trạng thái mặc định; chuyển qua đủ bốn trạng thái và cả hai bên đều thấy đúng; doanh nghiệp khác bị chặn; ứng viên bị chặn; giá trị lạ bị từ chối; đơn không tồn tại; trạng thái reset khi ứng tuyển lại |
 | `test_admin.py` | 12 | Đăng ký công khai không tạo được admin; hai vai trò kia bị chặn khỏi mọi API quản trị; số liệu tổng quan; khóa tài khoản khiến đăng nhập bị từ chối; admin không tự khóa mình; ẩn và hiện lại tin; dữ liệu của tài khoản bị khóa bị ẩn rồi hiện lại đúng |
+| `test_cv_storage.py` | 11 | Kiểm tra phần mở rộng, MIME type, dung lượng, năm byte đầu của file PDF; tên file lưu trên đĩa là chuỗi ngẫu nhiên; tên gốc bị cắt bỏ đường dẫn; ghi, đọc và xóa file |
+| `test_cv_text.py` | 9 | PDF có chữ đọc được; PDF không có chữ; PDF đặt mật khẩu; PDF hỏng; file không phải PDF; file rỗng; ghép văn bản nhiều trang; chuẩn hóa và giới hạn độ dài văn bản |
+| `test_cv_api.py` | 19 | Tải lên và đọc được nội dung; PDF ảnh lưu với trạng thái `no_text`; file mới thay thế file cũ trên đĩa; chưa có hồ sơ; sai vai trò; chưa đăng nhập; sai đuôi file, sai MIME, đổi đuôi, file rỗng, quá dung lượng, PDF mật khẩu, PDF hỏng; chỉ xem được CV của mình; tải lại đúng file gốc; xóa CV kèm file |
 | `test_validation.py` | 9 | Mật khẩu ngắn; trường bắt buộc chỉ có khoảng trắng; cắt khoảng trắng thừa; định dạng số điện thoại đúng và sai; website thiếu giao thức; ba trường của tin tuyển dụng |
 
 ## Nguyên tắc khi thêm kiểm thử
@@ -48,3 +55,6 @@ tới.
 - Dùng các hàm trong `helpers.py` thay vì lặp lại đoạn tạo tài khoản.
 - Mỗi lỗi được sửa nên kèm một kiểm thử tái hiện lỗi đó.
 - Không dùng dữ liệu cá nhân thật trong kiểm thử.
+- Không dùng CV thật. File PDF trong kiểm thử được tạo ngay lúc chạy bằng các
+  hàm `build_pdf_bytes`, `build_pdf_without_text_bytes`,
+  `build_encrypted_pdf_bytes` và `build_broken_pdf_bytes` trong `helpers.py`.

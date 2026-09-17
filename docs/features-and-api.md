@@ -1,6 +1,7 @@
 # Chức năng và API
 
-Tài liệu này mô tả phần web nền tảng đã hoàn thiện. Phần CV và AI chưa triển khai.
+Tài liệu này mô tả phần web nền tảng và phần CV đã hoàn thiện. Phần NLP, LLM,
+so khớp ngữ nghĩa và đề xuất việc làm chưa triển khai.
 
 ## 1. Chức năng theo vai trò
 
@@ -17,6 +18,8 @@ Tài liệu này mô tả phần web nền tảng đã hoàn thiện. Phần CV 
 - Ứng tuyển vào việc làm đang tuyển.
 - Xem danh sách việc làm đã ứng tuyển kèm trạng thái xét duyệt.
 - Hủy ứng tuyển và ứng tuyển lại.
+- Tải lên CV dạng PDF, xem nội dung văn bản hệ thống đọc được, tải lại file gốc
+  và xóa CV.
 
 ### Nhà tuyển dụng
 
@@ -40,6 +43,7 @@ Tài liệu này mô tả phần web nền tảng đã hoàn thiện. Phần CV 
 | Quản lý hồ sơ doanh nghiệp | Không | Không | Có | Không |
 | Đăng và quản lý tin tuyển dụng | Không | Không | Có | Không |
 | Ứng tuyển và hủy ứng tuyển | Không | Có | Không | Không |
+| Tải lên và quản lý CV | Không | Có | Không | Không |
 | Xem ứng viên của tin mình đăng | Không | Không | Có | Không |
 | Đổi trạng thái đơn ứng tuyển | Không | Không | Có | Không |
 | Khóa tài khoản, ẩn tin | Không | Không | Không | Có |
@@ -52,6 +56,7 @@ Quy ước mã lỗi:
 | `403` | Đã đăng nhập nhưng sai vai trò, hoặc tài khoản bị khóa |
 | `404` | Không tìm thấy, kể cả khi dữ liệu thuộc tài khoản khác |
 | `409` | Xung đột: chưa có hồ sơ, đã ứng tuyển rồi, tự khóa chính mình |
+| `413` | File tải lên vượt quá dung lượng cho phép |
 | `422` | Dữ liệu gửi lên không hợp lệ |
 
 Dữ liệu thuộc tài khoản khác luôn trả `404` chứ không phải `403`, để không tiết lộ
@@ -120,6 +125,15 @@ tuyển. `GET /job-options` trả về toàn bộ danh sách cố định để 
 | `GET` | `/employer/jobs/{job_id}/applications` | Nhà tuyển dụng, chỉ tin của mình |
 | `PUT` | `/employer/applications/{application_id}/status` | Nhà tuyển dụng, chỉ đơn của mình |
 
+### CV của ứng viên
+
+| Phương thức | Đường dẫn | Quyền |
+|---|---|---|
+| `POST` | `/candidate/cv` | Ứng viên. Tải lên file PDF, thay thế CV cũ |
+| `GET` | `/candidate/cv` | Ứng viên, chỉ CV của mình. Kèm `extracted_text` |
+| `GET` | `/candidate/cv/file` | Ứng viên, chỉ CV của mình. Trả về file PDF gốc |
+| `DELETE` | `/candidate/cv` | Ứng viên, chỉ CV của mình |
+
 ### Quản trị
 
 | Phương thức | Đường dẫn | Quyền |
@@ -160,7 +174,45 @@ Khi một tài khoản bị khóa, dữ liệu liên quan tạm thời bị ẩn
 
 Mở khóa là mọi thứ hiện lại như cũ.
 
-## 6. Giá trị cố định khi đăng tin
+## 6. CV của ứng viên
+
+Mỗi tài khoản ứng viên giữ đúng một CV. Tải lên file mới sẽ xóa bản ghi và file
+cũ trước khi lưu file mới.
+
+Ứng viên phải có hồ sơ trước khi tải CV, nếu chưa có thì nhận `409`.
+
+Điều kiện của file tải lên:
+
+| Điều kiện | Xử lý khi vi phạm |
+|---|---|
+| Phần mở rộng `.pdf` | `422` |
+| MIME type `application/pdf` | `422` |
+| Nội dung thật sự là PDF, kiểm tra bằng năm byte đầu | `422` |
+| Không rỗng | `422` |
+| Không quá `CV_MAX_SIZE_MB`, mặc định 5 MB | `413` |
+| PDF không đặt mật khẩu | `422` |
+| PDF không hỏng, mở được bằng PyMuPDF | `422` |
+
+File được lưu trong thư mục cấu hình bởi `CV_UPLOAD_DIR`, mặc định
+`backend/uploads/cvs`. Tên file trên đĩa được sinh ngẫu nhiên, không lấy theo tên
+người dùng gửi lên; tên gốc chỉ được lưu trong cột `original_filename` để hiển
+thị. Thư mục `uploads/` nằm trong `.gitignore` nên không bao giờ được commit.
+
+Văn bản được PyMuPDF đọc ngay trong request tải lên và lưu vào cột
+`extracted_text` của bảng `cvs`.
+
+Trạng thái trong cột `processing_status`:
+
+| Giá trị | Ý nghĩa |
+|---|---|
+| `completed` | Đọc được văn bản từ PDF |
+| `no_text` | PDF mở được nhưng không có lớp chữ, ví dụ CV xuất từ ảnh hoặc bản scan |
+
+PDF dạng ảnh vẫn được nhận và lưu với trạng thái `no_text`; giai đoạn OCR sau này
+sẽ xử lý lại chính những bản ghi đó. Bảng `cv_extractions` chưa được sử dụng,
+dành cho giai đoạn NLP và LLM.
+
+## 7. Giá trị cố định khi đăng tin
 
 Địa điểm và loại hình không cho nhập tự do. Danh sách nằm ở
 `backend/app/job_options.py` và được backend kiểm tra lại, nên giá trị lạ gửi qua
@@ -171,7 +223,7 @@ Swagger hay công cụ khác đều bị từ chối với mã `422`.
 
 Loại hình: Toàn thời gian, Bán thời gian.
 
-## 7. Quy tắc kiểm tra dữ liệu nhập
+## 8. Quy tắc kiểm tra dữ liệu nhập
 
 | Trường | Quy tắc |
 |---|---|
@@ -181,6 +233,7 @@ Loại hình: Toàn thời gian, Bán thời gian.
 | Số điện thoại | Không bắt buộc; nếu nhập thì 8 đến 20 ký tự, chỉ chữ số và `+ - ( ) .` |
 | Website | Không bắt buộc; nếu nhập thì phải bắt đầu bằng `http://` hoặc `https://` |
 | Tiêu đề, mô tả, yêu cầu của tin | Bắt buộc, không được chỉ có khoảng trắng |
+| File CV | Bắt buộc là PDF, không rỗng, tối đa 5 MB. Frontend kiểm tra trước khi gửi, backend kiểm tra lại |
 
 Backend tự cắt khoảng trắng thừa. Trường không bắt buộc mà chỉ chứa khoảng trắng
 được lưu thành `null`.

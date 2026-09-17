@@ -340,3 +340,22 @@ class EmployerApplicationResponse(BaseModel):
     status: str
     applied_at: datetime
 
+
+
+# Thông tin CV của ứng viên, không kèm nội dung văn bản.
+class CVResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    candidate_profile_id: int
+    original_filename: str
+
+    # completed: đọc được chữ. no_text: PDF không có chữ, ví dụ ảnh scan.
+    processing_status: str
+
+    uploaded_at: datetime
+
+
+# Thông tin CV kèm nội dung văn bản đã đọc được từ PDF.
+class CVDetailResponse(CVResponse):
+    extracted_text: str | None

@@ -120,3 +120,15 @@ export type EmployerProfile = {
   location: string | null
   description: string | null
 }
+
+// CV của ứng viên đang đăng nhập.
+export type CandidateCV = {
+  id: number
+  candidate_profile_id: number
+  original_filename: string
+  // completed: đã đọc được chữ. no_text: PDF dạng ảnh nên chưa có chữ.
+  processing_status: string
+  uploaded_at: string
+  // Chỉ có ở API xem chi tiết CV.
+  extracted_text?: string | null
+}

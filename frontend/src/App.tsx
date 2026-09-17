@@ -4,6 +4,7 @@ import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
 import AdminPage from './pages/AdminPage'
 import CandidateApplicationsPage from './pages/CandidateApplicationsPage'
+import CandidateCVPage from './pages/CandidateCVPage'
 import EmployerJobsPage from './pages/EmployerJobsPage'
 import ForbiddenPage from './pages/ForbiddenPage'
 import HomePage from './pages/HomePage'
@@ -36,6 +37,7 @@ function App() {
             path="/candidate/applications"
             element={<CandidateApplicationsPage />}
           />
+          <Route path="/candidate/cv" element={<CandidateCVPage />} />
         </Route>
 
         {/* Trang riêng của nhà tuyển dụng */}

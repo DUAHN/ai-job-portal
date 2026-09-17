@@ -3,13 +3,13 @@
 Hệ thống đánh giá CV và đề xuất công việc phù hợp cho ứng viên, sử dụng mô hình
 ngôn ngữ lớn và xử lý ngôn ngữ tự nhiên.
 
-Kho mã này là phần web nền tảng của đề tài. Các chức năng AI (đọc CV, trích xuất
-thông tin, so khớp ngữ nghĩa, đề xuất việc làm) sẽ được xây dựng ở giai đoạn sau,
-trên đúng nền tảng này.
+Kho mã này gồm phần web nền tảng và phần CV của đề tài. Các chức năng AI (trích
+xuất thông tin có cấu trúc, so khớp ngữ nghĩa, đề xuất việc làm) sẽ được xây dựng
+ở giai đoạn sau, trên đúng nền tảng này.
 
 ## Trạng thái hiện tại
 
-Phần web cơ bản đã hoàn thiện:
+Phần web cơ bản và phần CV đã hoàn thiện:
 
 - Đăng ký, đăng nhập, đăng xuất bằng JWT; mật khẩu băm bằng Argon2.
 - Ba vai trò: ứng viên, nhà tuyển dụng, quản trị viên.
@@ -21,8 +21,11 @@ Phần web cơ bản đã hoàn thiện:
 - Quản trị viên xem số liệu tổng quan, khóa tài khoản và ẩn tin tuyển dụng.
 - Điều hướng nhiều trang, chặn truy cập theo vai trò, trang 403 và 404.
 - Kiểm tra dữ liệu nhập ở cả giao diện và API.
+- Ứng viên tải lên CV dạng PDF; hệ thống kiểm tra file, lưu vào thư mục local và
+  đọc văn bản bằng PyMuPDF.
+- Ứng viên xem nội dung đã đọc được, tải lại file PDF gốc và xóa CV.
 
-Chưa thực hiện: đọc CV, NLP, LLM, so khớp ngữ nghĩa, đề xuất việc làm, Docker,
+Chưa thực hiện: NLP, LLM, OCR, so khớp ngữ nghĩa, đề xuất việc làm, Docker,
 CI/CD, triển khai online.
 
 ## Công nghệ
