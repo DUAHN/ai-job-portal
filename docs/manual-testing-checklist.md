@@ -114,7 +114,18 @@ backend, xóa `backend/job_portal.db`, khởi động lại backend.
 - [ ] Nhà tuyển dụng mở thẳng `/candidate/cv`: hiện trang 403
 - [ ] Source Control của VS Code không hiện thư mục `uploads`
 
-## 11. Giao diện
+## 11. Trích xuất thông tin từ CV
+
+- [ ] Tải lên PDF có chữ: khung "Thông tin trích xuất từ CV" hiện ngay bên dưới
+- [ ] Kỹ năng hiện dạng chip, học vấn và kinh nghiệm hiện đúng tên trường, tên công ty và thời gian
+- [ ] Dòng cuối khung ghi phương pháp `rule-based-v1` và thời điểm trích xuất
+- [ ] Bấm Trích xuất lại: nội dung tải lại, thời điểm trích xuất đổi
+- [ ] Tải lên PDF dạng ảnh: khung vàng báo chưa đọc được chữ nên chưa trích xuất được
+- [ ] Tải lên CV khác: kết quả trích xuất đổi theo CV mới
+- [ ] Xóa CV: khung trích xuất biến mất
+- [ ] Nhà tuyển dụng gọi thẳng `/candidate/cv/extraction` trên Swagger: nhận `403`
+
+## 12. Giao diện
 
 - [ ] Thu cửa sổ xuống chiều rộng điện thoại: không có thanh cuộn ngang
 - [ ] Danh sách việc làm chuyển về một cột

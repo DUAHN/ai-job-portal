@@ -132,3 +132,32 @@ export type CandidateCV = {
   // Chỉ có ở API xem chi tiết CV.
   extracted_text?: string | null
 }
+
+// Một mục học vấn được trích xuất từ CV.
+export type CVEducationEntry = {
+  institution: string
+  degree: string
+  time_period: string
+  details: string
+}
+
+// Một mục kinh nghiệm được trích xuất từ CV.
+export type CVExperienceEntry = {
+  position: string
+  company: string
+  time_period: string
+  details: string
+}
+
+// Kết quả trích xuất thông tin có cấu trúc từ CV.
+export type CVExtraction = {
+  id: number
+  cv_id: number
+  skills: string[]
+  education: CVEducationEntry[]
+  experience: CVExperienceEntry[]
+  professional_summary: string | null
+  // Tên phương pháp trích xuất, ví dụ rule-based-v1.
+  model_name: string | null
+  extracted_at: string
+}

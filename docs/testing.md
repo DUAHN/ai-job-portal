@@ -15,7 +15,7 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-Toàn bộ 101 kiểm thử backend phải pass, lint không báo lỗi và build thành công
+Toàn bộ 141 kiểm thử backend phải pass, lint không báo lỗi và build thành công
 trước khi commit.
 
 ## Cách tổ chức
@@ -47,6 +47,8 @@ vào `backend/uploads/`.
 | `test_cv_storage.py` | 11 | Kiểm tra phần mở rộng, MIME type, dung lượng, năm byte đầu của file PDF; tên file lưu trên đĩa là chuỗi ngẫu nhiên; tên gốc bị cắt bỏ đường dẫn; ghi, đọc và xóa file |
 | `test_cv_text.py` | 9 | PDF có chữ đọc được; PDF không có chữ; PDF đặt mật khẩu; PDF hỏng; file không phải PDF; file rỗng; ghép văn bản nhiều trang; chuẩn hóa và giới hạn độ dài văn bản |
 | `test_cv_api.py` | 19 | Tải lên và đọc được nội dung; PDF ảnh lưu với trạng thái `no_text`; file mới thay thế file cũ trên đĩa; chưa có hồ sơ; sai vai trò; chưa đăng nhập; sai đuôi file, sai MIME, đổi đuôi, file rỗng, quá dung lượng, PDF mật khẩu, PDF hỏng; chỉ xem được CV của mình; tải lại đúng file gốc; xóa CV kèm file |
+| `test_cv_extract.py` | 24 | Văn bản rỗng và `None`; CV tiếng Việt và tiếng Anh; kỹ năng trong mục kỹ năng và trong toàn văn bản; không trùng lặp; học vấn, kinh nghiệm và khoảng thời gian; CV không có tiêu đề mục; CV không dấu; CV thiếu mục kinh nghiệm; văn bản lộn xộn; nhiều mục kinh nghiệm; giới hạn độ dài tóm tắt; kiểu dữ liệu lưu được vào cột JSON |
+| `test_cv_extraction_api.py` | 16 | Tải CV lên là có kết quả trích xuất; kết quả gắn đúng CV hiện tại; học vấn, kinh nghiệm, tóm tắt; CV `no_text` cho kết quả rỗng; trích xuất lại không tạo thêm bản ghi; CV cũ chưa trích xuất; tải CV mới và xóa CV thì kết quả cũ bị thay thế hoặc xóa theo; chưa có CV, chưa có hồ sơ; chỉ xem được kết quả của mình; sai vai trò; chưa đăng nhập; tài khoản bị khóa |
 | `test_validation.py` | 9 | Mật khẩu ngắn; trường bắt buộc chỉ có khoảng trắng; cắt khoảng trắng thừa; định dạng số điện thoại đúng và sai; website thiếu giao thức; ba trường của tin tuyển dụng |
 
 ## Nguyên tắc khi thêm kiểm thử

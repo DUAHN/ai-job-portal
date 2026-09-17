@@ -1,7 +1,7 @@
 # Chức năng và API
 
-Tài liệu này mô tả phần web nền tảng và phần CV đã hoàn thiện. Phần NLP, LLM,
-so khớp ngữ nghĩa và đề xuất việc làm chưa triển khai.
+Tài liệu này mô tả phần web nền tảng, phần CV và phần trích xuất thông tin từ CV
+đã hoàn thiện. Phần so khớp ngữ nghĩa, đề xuất việc làm và LLM chưa triển khai.
 
 ## 1. Chức năng theo vai trò
 
@@ -20,6 +20,8 @@ so khớp ngữ nghĩa và đề xuất việc làm chưa triển khai.
 - Hủy ứng tuyển và ứng tuyển lại.
 - Tải lên CV dạng PDF, xem nội dung văn bản hệ thống đọc được, tải lại file gốc
   và xóa CV.
+- Xem thông tin hệ thống trích xuất từ CV: kỹ năng, học vấn, kinh nghiệm và tóm
+  tắt; yêu cầu trích xuất lại.
 
 ### Nhà tuyển dụng
 
@@ -44,6 +46,7 @@ so khớp ngữ nghĩa và đề xuất việc làm chưa triển khai.
 | Đăng và quản lý tin tuyển dụng | Không | Không | Có | Không |
 | Ứng tuyển và hủy ứng tuyển | Không | Có | Không | Không |
 | Tải lên và quản lý CV | Không | Có | Không | Không |
+| Xem và chạy lại trích xuất thông tin CV | Không | Có | Không | Không |
 | Xem ứng viên của tin mình đăng | Không | Không | Có | Không |
 | Đổi trạng thái đơn ứng tuyển | Không | Không | Có | Không |
 | Khóa tài khoản, ẩn tin | Không | Không | Không | Có |
@@ -133,6 +136,8 @@ tuyển. `GET /job-options` trả về toàn bộ danh sách cố định để 
 | `GET` | `/candidate/cv` | Ứng viên, chỉ CV của mình. Kèm `extracted_text` |
 | `GET` | `/candidate/cv/file` | Ứng viên, chỉ CV của mình. Trả về file PDF gốc |
 | `DELETE` | `/candidate/cv` | Ứng viên, chỉ CV của mình |
+| `GET` | `/candidate/cv/extraction` | Ứng viên, chỉ CV của mình. Kết quả trích xuất mới nhất |
+| `POST` | `/candidate/cv/extraction` | Ứng viên, chỉ CV của mình. Trích xuất lại, đè kết quả cũ |
 
 ### Quản trị
 
@@ -209,10 +214,32 @@ Trạng thái trong cột `processing_status`:
 | `no_text` | PDF mở được nhưng không có lớp chữ, ví dụ CV xuất từ ảnh hoặc bản scan |
 
 PDF dạng ảnh vẫn được nhận và lưu với trạng thái `no_text`; giai đoạn OCR sau này
-sẽ xử lý lại chính những bản ghi đó. Bảng `cv_extractions` chưa được sử dụng,
-dành cho giai đoạn NLP và LLM.
+sẽ xử lý lại chính những bản ghi đó.
 
-## 7. Giá trị cố định khi đăng tin
+## 7. Trích xuất thông tin từ CV
+
+Từ văn bản trong cột `extracted_text` của bảng `cvs`, hệ thống tách ra bốn nhóm
+thông tin và lưu vào bảng `cv_extractions`. Mỗi CV giữ đúng một bản ghi, cột
+`cv_id` là duy nhất.
+
+| Cột | Nội dung |
+|---|---|
+| `skills` | Danh sách kỹ năng, mỗi kỹ năng là một chuỗi đã chuẩn hóa về tên chung |
+| `education` | Danh sách mục học vấn, mỗi mục gồm `institution`, `degree`, `time_period`, `details` |
+| `experience` | Danh sách mục kinh nghiệm, mỗi mục gồm `position`, `company`, `time_period`, `details` |
+| `professional_summary` | Tóm tắt ngắn, lấy từ mục tóm tắt hoặc mục tiêu nghề nghiệp của CV |
+| `model_name` | Tên phương pháp trích xuất, hiện là `rule-based-v1` |
+
+Việc trích xuất chạy ngay trong request tải CV lên, giống bước đọc văn bản. CV
+dạng ảnh có `processing_status` là `no_text` vẫn tạo bản ghi nhưng các danh sách
+đều rỗng.
+
+Tải lên CV mới hoặc xóa CV thì bản ghi trích xuất cũ bị xóa theo. Gọi
+`POST /candidate/cv/extraction` để trích xuất lại, ví dụ sau khi đổi phương pháp.
+
+Cách làm và giới hạn của phương pháp hiện tại xem `docs/cv-extraction.md`.
+
+## 8. Giá trị cố định khi đăng tin
 
 Địa điểm và loại hình không cho nhập tự do. Danh sách nằm ở
 `backend/app/job_options.py` và được backend kiểm tra lại, nên giá trị lạ gửi qua
@@ -223,7 +250,7 @@ Swagger hay công cụ khác đều bị từ chối với mã `422`.
 
 Loại hình: Toàn thời gian, Bán thời gian.
 
-## 8. Quy tắc kiểm tra dữ liệu nhập
+## 9. Quy tắc kiểm tra dữ liệu nhập
 
 | Trường | Quy tắc |
 |---|---|
