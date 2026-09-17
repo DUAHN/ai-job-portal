@@ -408,3 +408,28 @@ class JobMatchResponse(BaseModel):
     model_name: str | None
 
     created_at: datetime
+
+
+# Một việc làm được gợi ý cho ứng viên, kèm điểm phù hợp với CV hiện tại.
+class JobRecommendationResponse(BaseModel):
+    job_id: int
+    title: str
+    company_name: str
+    location: str | None
+    employment_type: str | None
+
+    semantic_score: float
+    skill_score: float
+    overall_score: float
+
+    matched_skills: list[str]
+    missing_skills: list[str]
+
+    model_name: str | None
+    created_at: datetime
+
+
+# Danh sách việc làm gợi ý, sắp theo điểm phù hợp giảm dần.
+class JobRecommendationListResponse(BaseModel):
+    items: list[JobRecommendationResponse]
+    total: int

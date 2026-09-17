@@ -1,23 +1,18 @@
-from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import match_service
 from app.database import get_db
 from app.dependencies import candidate_required
-from app.matching import match_cv_with_job
-from app.models import (
-    CV,
-    CVExtraction,
-    CandidateProfile,
-    EmployerProfile,
-    Job,
-    JobMatch,
-    User,
+from app.models import CV, CandidateProfile, Job, JobMatch, User
+from app.schemas import (
+    JobMatchResponse,
+    JobRecommendationListResponse,
+    JobRecommendationResponse,
 )
-from app.schemas import JobMatchResponse
 
 
 router = APIRouter(
@@ -69,17 +64,7 @@ def get_current_cv(
 # giống hệt điều kiện của phần việc làm công khai và phần ứng tuyển.
 def get_open_job(job_id: int, database_session: Session) -> Job:
     job = database_session.scalar(
-        select(Job)
-        .join(
-            EmployerProfile,
-            Job.employer_profile_id == EmployerProfile.id,
-        )
-        .join(User, EmployerProfile.user_id == User.id)
-        .where(
-            Job.id == job_id,
-            Job.is_active.is_(True),
-            User.is_active.is_(True),
-        )
+        match_service.select_open_jobs(select(Job)).where(Job.id == job_id)
     )
 
     if not job:
@@ -91,65 +76,52 @@ def get_open_job(job_id: int, database_session: Session) -> Job:
     return job
 
 
-# Danh sách kỹ năng đã trích xuất của một CV.
-# CV chưa được trích xuất thì trả về danh sách rỗng, khi đó điểm phù hợp
-# chỉ dựa vào phần ngữ nghĩa thay vì báo lỗi.
-def get_cv_skills(cv: CV, database_session: Session) -> list[str]:
-    extraction = database_session.scalar(
-        select(CVExtraction).where(CVExtraction.cv_id == cv.id)
-    )
-
-    if not extraction:
-        return []
-
-    return list(extraction.skills or [])
-
-
-# Tìm kết quả đã lưu của một cặp CV và tin tuyển dụng.
-def find_saved_match(
-    cv_id: int,
-    job_id: int,
+# Lấy CV của ứng viên đang đăng nhập, dùng chung cho mọi endpoint bên dưới.
+def get_own_cv(
+    current_user: User,
     database_session: Session,
-) -> JobMatch | None:
-    return database_session.scalar(
-        select(JobMatch).where(
-            JobMatch.cv_id == cv_id,
-            JobMatch.job_id == job_id,
-        )
-    )
+) -> CV:
+    profile = get_candidate_profile(current_user, database_session)
+
+    return get_current_cv(profile, database_session)
 
 
-# Chấm điểm một cặp CV và tin rồi lưu vào bảng job_matches.
-# Mỗi cặp chỉ giữ một kết quả mới nhất nên bản cũ được ghi đè.
-def run_match(
-    cv: CV,
-    cv_skills: list[str],
+# Gộp một kết quả so khớp và tin tuyển dụng thành dữ liệu trả về.
+def create_recommendation_response(
+    match: JobMatch,
     job: Job,
-    database_session: Session,
-) -> JobMatch:
-    result = match_cv_with_job(
-        cv.extracted_text,
-        cv_skills,
-        job.title,
-        job.description,
-        job.requirements,
+    company_name: str,
+) -> JobRecommendationResponse:
+    return JobRecommendationResponse(
+        job_id=job.id,
+        title=job.title,
+        company_name=company_name,
+        location=job.location,
+        employment_type=job.employment_type,
+        semantic_score=match.semantic_score,
+        skill_score=match.skill_score,
+        overall_score=match.overall_score,
+        matched_skills=list(match.matched_skills or []),
+        missing_skills=list(match.missing_skills or []),
+        model_name=match.model_name,
+        created_at=match.created_at,
     )
 
-    match = find_saved_match(cv.id, job.id, database_session)
 
-    if match is None:
-        match = JobMatch(cv_id=cv.id, job_id=job.id)
-        database_session.add(match)
+# Đọc danh sách gợi ý đã lưu và chuyển thành dữ liệu trả về.
+def build_recommendation_list(
+    cv: CV,
+    database_session: Session,
+    limit: int,
+) -> JobRecommendationListResponse:
+    rows = match_service.get_recommendations(cv, database_session, limit)
 
-    match.semantic_score = result["semantic_score"]
-    match.skill_score = result["skill_score"]
-    match.overall_score = result["overall_score"]
-    match.matched_skills = result["matched_skills"]
-    match.missing_skills = result["missing_skills"]
-    match.model_name = result["model_name"]
-    match.created_at = datetime.now(timezone.utc)
+    items = [
+        create_recommendation_response(match, job, company_name)
+        for match, job, company_name in rows
+    ]
 
-    return match
+    return JobRecommendationListResponse(items=items, total=len(items))
 
 
 # Xem điểm phù hợp giữa CV của mình và một tin tuyển dụng.
@@ -163,21 +135,19 @@ def read_job_match(
     current_user: Annotated[User, Depends(candidate_required)],
     database_session: Annotated[Session, Depends(get_db)],
 ) -> JobMatch:
-    profile = get_candidate_profile(current_user, database_session)
-    cv = get_current_cv(profile, database_session)
+    cv = get_own_cv(current_user, database_session)
     job = get_open_job(job_id, database_session)
 
-    saved_match = find_saved_match(cv.id, job.id, database_session)
+    saved_match = match_service.find_saved_match(
+        cv.id,
+        job.id,
+        database_session,
+    )
 
     if saved_match:
         return saved_match
 
-    match = run_match(
-        cv,
-        get_cv_skills(cv, database_session),
-        job,
-        database_session,
-    )
+    match = match_service.run_match(cv, job, database_session)
 
     database_session.commit()
     database_session.refresh(match)
@@ -196,18 +166,63 @@ def rerun_job_match(
     current_user: Annotated[User, Depends(candidate_required)],
     database_session: Annotated[Session, Depends(get_db)],
 ) -> JobMatch:
-    profile = get_candidate_profile(current_user, database_session)
-    cv = get_current_cv(profile, database_session)
+    cv = get_own_cv(current_user, database_session)
     job = get_open_job(job_id, database_session)
 
-    match = run_match(
-        cv,
-        get_cv_skills(cv, database_session),
-        job,
-        database_session,
-    )
+    match = match_service.run_match(cv, job, database_session)
 
     database_session.commit()
     database_session.refresh(match)
 
     return match
+
+
+# Các việc làm phù hợp nhất với CV hiện tại, sắp theo điểm giảm dần.
+# Danh sách được tạo sẵn ngay khi tải CV lên, nên ở đây chỉ đọc kết quả.
+# Trường hợp chưa có kết quả nào, ví dụ tin mới đăng sau khi tải CV, thì
+# chấm bổ sung rồi mới trả về.
+@router.get(
+    "/job-recommendations",
+    response_model=JobRecommendationListResponse,
+)
+def read_job_recommendations(
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+    limit: Annotated[
+        int,
+        Query(ge=1, le=match_service.MAX_RECOMMENDATION_LIMIT),
+    ] = match_service.DEFAULT_RECOMMENDATION_LIMIT,
+) -> JobRecommendationListResponse:
+    cv = get_own_cv(current_user, database_session)
+
+    result = build_recommendation_list(cv, database_session, limit)
+
+    if result.items:
+        return result
+
+    match_service.run_matches_for_open_jobs(cv, database_session)
+    database_session.commit()
+
+    return build_recommendation_list(cv, database_session, limit)
+
+
+# Chấm lại toàn bộ tin đang tuyển với CV hiện tại rồi trả về danh sách mới.
+# Dùng khi ứng viên bấm làm mới gợi ý.
+@router.post(
+    "/job-recommendations",
+    response_model=JobRecommendationListResponse,
+)
+def rerun_job_recommendations(
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+    limit: Annotated[
+        int,
+        Query(ge=1, le=match_service.MAX_RECOMMENDATION_LIMIT),
+    ] = match_service.DEFAULT_RECOMMENDATION_LIMIT,
+) -> JobRecommendationListResponse:
+    cv = get_own_cv(current_user, database_session)
+
+    match_service.run_matches_for_open_jobs(cv, database_session)
+    database_session.commit()
+
+    return build_recommendation_list(cv, database_session, limit)

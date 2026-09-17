@@ -252,18 +252,31 @@ def test_moi_ung_vien_chi_thay_ket_qua_cua_cv_minh(client):
     assert first["id"] != second["id"]
 
 
-def test_tai_cv_moi_thi_xoa_ket_qua_cu(client, session_factory):
+def test_tai_cv_moi_thi_ket_qua_duoc_cham_lai(client, session_factory):
     _, job_id = create_matching_job(client)
     headers = create_candidate(client, "ungvien@example.com")
     upload_cv(client, headers)
 
-    client.get(f"/candidate/jobs/{job_id}/match", headers=headers)
+    first = client.get(
+        f"/candidate/jobs/{job_id}/match",
+        headers=headers,
+    ).json()
+
+    # CV mới có kỹ năng khác hẳn nên kết quả cũ phải bị thay, không cộng dồn.
+    upload_cv(
+        client,
+        headers,
+        build_pdf_bytes("NGUYEN VAN B\nKY NANG\nJava, Spring Boot"),
+    )
+
+    second = client.get(
+        f"/candidate/jobs/{job_id}/match",
+        headers=headers,
+    ).json()
 
     assert count_matches(session_factory) == 1
-
-    upload_cv(client, headers)
-
-    assert count_matches(session_factory) == 0
+    assert second["matched_skills"] != first["matched_skills"]
+    assert second["created_at"] != first["created_at"]
 
 
 def test_xoa_cv_thi_xoa_ket_qua_so_khop(client, session_factory):

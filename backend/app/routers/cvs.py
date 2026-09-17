@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app import config, cv_storage
+from app import config, cv_storage, match_service
 from app.cv_extract import extract_from_text
 from app.cv_text import (
     STATUS_ENCRYPTED,
@@ -23,7 +23,7 @@ from app.cv_text import (
 )
 from app.database import get_db
 from app.dependencies import candidate_required
-from app.models import CV, CVExtraction, CandidateProfile, JobMatch, User
+from app.models import CV, CVExtraction, CandidateProfile, User
 from app.schemas import CVDetailResponse, CVExtractionResponse, CVResponse
 
 
@@ -75,15 +75,6 @@ def get_current_cv(
 def delete_extraction(cv_id: int, database_session: Session) -> None:
     database_session.execute(
         delete(CVExtraction).where(CVExtraction.cv_id == cv_id)
-    )
-    database_session.flush()
-
-
-# Xóa kết quả so khớp cũ của một CV, dùng khi thay CV mới hoặc xóa CV.
-# Kết quả cũ thuộc về nội dung CV cũ nên không còn đúng nữa.
-def delete_matches(cv_id: int, database_session: Session) -> None:
-    database_session.execute(
-        delete(JobMatch).where(JobMatch.cv_id == cv_id)
     )
     database_session.flush()
 
@@ -204,7 +195,7 @@ def upload_cv(
 
     if previous_cv:
         cv_storage.delete_cv_file(previous_cv.file_path)
-        delete_matches(previous_cv.id, database_session)
+        match_service.delete_matches(previous_cv.id, database_session)
         delete_extraction(previous_cv.id, database_session)
         database_session.delete(previous_cv)
         database_session.flush()
@@ -223,7 +214,22 @@ def upload_cv(
     database_session.flush()
 
     # Trích xuất ngay trong request giống như bước đọc văn bản ở trên.
-    run_extraction(cv, database_session)
+    extraction = run_extraction(cv, database_session)
+
+    # Chấm luôn với các tin đang tuyển để ứng viên có ngay danh sách việc
+    # làm gợi ý. Bước này không được làm hỏng việc tải CV lên, nên nếu có
+    # trục trặc thì bỏ qua, ứng viên vẫn xem gợi ý được sau đó.
+    try:
+        # Điểm lưu trong một savepoint riêng: có lỗi thì chỉ bỏ phần chấm
+        # điểm, bản ghi CV vừa tạo vẫn được giữ nguyên.
+        with database_session.begin_nested():
+            match_service.run_matches_for_open_jobs(
+                cv,
+                database_session,
+                list(extraction.skills or []),
+            )
+    except Exception:
+        pass
 
     database_session.commit()
     database_session.refresh(cv)
@@ -280,7 +286,7 @@ def delete_cv(
     cv = get_current_cv(profile, database_session)
 
     cv_storage.delete_cv_file(cv.file_path)
-    delete_matches(cv.id, database_session)
+    match_service.delete_matches(cv.id, database_session)
     delete_extraction(cv.id, database_session)
     database_session.delete(cv)
     database_session.commit()
@@ -316,7 +322,7 @@ def rerun_cv_extraction(
     cv = get_current_cv(profile, database_session)
 
     # Kỹ năng thay đổi thì điểm phù hợp đã lưu không còn đúng nữa.
-    delete_matches(cv.id, database_session)
+    match_service.delete_matches(cv.id, database_session)
 
     extraction = run_extraction(cv, database_session)
 
