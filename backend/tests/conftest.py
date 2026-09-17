@@ -6,6 +6,9 @@ os.environ.setdefault(
     "test-secret-key-not-for-production",
 )
 
+# Kiểm thử không tải mô hình ngôn ngữ: chạy bằng cách tính dự phòng cho nhanh.
+os.environ.setdefault("MATCH_USE_EMBEDDING_MODEL", "0")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
