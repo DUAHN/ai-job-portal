@@ -23,7 +23,7 @@ from app.cv_text import (
 )
 from app.database import get_db
 from app.dependencies import candidate_required
-from app.models import CV, CVExtraction, CandidateProfile, User
+from app.models import CV, CVExtraction, CandidateProfile, JobMatch, User
 from app.schemas import CVDetailResponse, CVExtractionResponse, CVResponse
 
 
@@ -75,6 +75,15 @@ def get_current_cv(
 def delete_extraction(cv_id: int, database_session: Session) -> None:
     database_session.execute(
         delete(CVExtraction).where(CVExtraction.cv_id == cv_id)
+    )
+    database_session.flush()
+
+
+# Xóa kết quả so khớp cũ của một CV, dùng khi thay CV mới hoặc xóa CV.
+# Kết quả cũ thuộc về nội dung CV cũ nên không còn đúng nữa.
+def delete_matches(cv_id: int, database_session: Session) -> None:
+    database_session.execute(
+        delete(JobMatch).where(JobMatch.cv_id == cv_id)
     )
     database_session.flush()
 
@@ -195,6 +204,7 @@ def upload_cv(
 
     if previous_cv:
         cv_storage.delete_cv_file(previous_cv.file_path)
+        delete_matches(previous_cv.id, database_session)
         delete_extraction(previous_cv.id, database_session)
         database_session.delete(previous_cv)
         database_session.flush()
@@ -270,6 +280,7 @@ def delete_cv(
     cv = get_current_cv(profile, database_session)
 
     cv_storage.delete_cv_file(cv.file_path)
+    delete_matches(cv.id, database_session)
     delete_extraction(cv.id, database_session)
     database_session.delete(cv)
     database_session.commit()
@@ -303,6 +314,9 @@ def rerun_cv_extraction(
 ) -> CVExtraction:
     profile = get_candidate_profile(current_user, database_session)
     cv = get_current_cv(profile, database_session)
+
+    # Kỹ năng thay đổi thì điểm phù hợp đã lưu không còn đúng nữa.
+    delete_matches(cv.id, database_session)
 
     extraction = run_extraction(cv, database_session)
 
