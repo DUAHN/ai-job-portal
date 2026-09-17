@@ -3,13 +3,13 @@
 Hệ thống đánh giá CV và đề xuất công việc phù hợp cho ứng viên, sử dụng mô hình
 ngôn ngữ lớn và xử lý ngôn ngữ tự nhiên.
 
-Kho mã này gồm phần web nền tảng và phần CV của đề tài. Các chức năng AI (trích
-xuất thông tin có cấu trúc, so khớp ngữ nghĩa, đề xuất việc làm) sẽ được xây dựng
-ở giai đoạn sau, trên đúng nền tảng này.
+Kho mã này gồm phần web nền tảng, phần CV và phần trích xuất thông tin có cấu
+trúc từ CV. Các chức năng còn lại (so khớp ngữ nghĩa, đề xuất việc làm, LLM) sẽ
+được xây dựng ở giai đoạn sau, trên đúng nền tảng này.
 
 ## Trạng thái hiện tại
 
-Phần web cơ bản và phần CV đã hoàn thiện:
+Phần web cơ bản, phần CV và phần trích xuất thông tin đã hoàn thiện:
 
 - Đăng ký, đăng nhập, đăng xuất bằng JWT; mật khẩu băm bằng Argon2.
 - Ba vai trò: ứng viên, nhà tuyển dụng, quản trị viên.
@@ -24,9 +24,12 @@ Phần web cơ bản và phần CV đã hoàn thiện:
 - Ứng viên tải lên CV dạng PDF; hệ thống kiểm tra file, lưu vào thư mục local và
   đọc văn bản bằng PyMuPDF.
 - Ứng viên xem nội dung đã đọc được, tải lại file PDF gốc và xóa CV.
+- Hệ thống tách kỹ năng, học vấn, kinh nghiệm và tóm tắt từ văn bản CV, lưu vào
+  bảng `cv_extractions` kèm tên phương pháp đang dùng.
+- Ứng viên xem kết quả trích xuất trên trang CV và yêu cầu trích xuất lại.
 
-Chưa thực hiện: NLP, LLM, OCR, so khớp ngữ nghĩa, đề xuất việc làm, Docker,
-CI/CD, triển khai online.
+Chưa thực hiện: LLM, OCR, so khớp ngữ nghĩa, đề xuất việc làm, Docker, CI/CD,
+triển khai online.
 
 ## Công nghệ
 
@@ -187,5 +190,7 @@ Các mục trên đã được khai báo trong `.gitignore`.
 | `docs/project-scope.md` | Phạm vi đề tài |
 | `docs/project-overview.md` | Tổng quan mục tiêu, vai trò và quy trình AI dự kiến |
 | `docs/features-and-api.md` | Chức năng, ma trận phân quyền và danh sách API |
+| `docs/cv-extraction.md` | Cách trích xuất thông tin từ CV, giới hạn và hướng nâng cấp |
+| `docs/ban-giao-giai-doan-sau.md` | Bàn giao sang giai đoạn so khớp ngữ nghĩa |
 | `docs/testing.md` | Cách chạy và phạm vi kiểm thử tự động |
 | `docs/manual-testing-checklist.md` | Danh sách kiểm tra thủ công trên trình duyệt |
