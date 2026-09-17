@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import CVExtractionCard from '../components/CVExtractionCard'
 import FieldError from '../components/FieldError'
+import JobRecommendationCard from '../components/JobRecommendationCard'
 import { useAuth } from '../auth/useAuth'
 import { ApiError, apiDownload, apiFetch, apiUpload } from '../lib/api'
 import {
@@ -12,7 +13,12 @@ import {
   getCVFileError,
   getCVStatusDisplay,
 } from '../lib/cvFile'
-import type { CandidateCV, CVExtraction } from '../types'
+import type {
+  CandidateCV,
+  CVExtraction,
+  JobRecommendation,
+  JobRecommendationList,
+} from '../types'
 
 // Hiển thị ngày giờ theo định dạng Việt Nam.
 function formatDateTime(value: string): string {
@@ -37,10 +43,23 @@ function CandidateCVPage() {
   // Chỉ theo dõi id của CV để không gọi lại API khi các trường khác đổi.
   const cvId = cv?.id ?? null
 
+  // Tải CV mới lên thì id nhiều khi vẫn trùng id cũ, nên cần một khóa
+  // riêng để buộc hai khối trích xuất và gợi ý tải lại dữ liệu mới.
+  const [reloadKey, setReloadKey] = useState(0)
+
   const [extraction, setExtraction] = useState<CVExtraction | null>(null)
   const [isExtractionLoading, setIsExtractionLoading] = useState(false)
   const [isRerunning, setIsRerunning] = useState(false)
   const [extractionError, setExtractionError] = useState('')
+
+  const [recommendations, setRecommendations] = useState<JobRecommendation[]>(
+    [],
+  )
+  const [isRecommendationLoading, setIsRecommendationLoading] =
+    useState(false)
+  const [isRefreshingRecommendations, setIsRefreshingRecommendations] =
+    useState(false)
+  const [recommendationError, setRecommendationError] = useState('')
 
   useEffect(() => {
     let isCancelled = false
@@ -139,7 +158,81 @@ function CandidateCVPage() {
     return () => {
       isCancelled = true
     }
-  }, [token, cvId])
+  }, [token, cvId, reloadKey])
+
+  // Mỗi khi CV thay đổi thì lấy lại danh sách việc làm gợi ý.
+  useEffect(() => {
+    let isCancelled = false
+
+    async function loadRecommendations() {
+      if (!token || !cvId) {
+        setRecommendations([])
+        return
+      }
+
+      setIsRecommendationLoading(true)
+      setRecommendationError('')
+
+      try {
+        const data = await apiFetch<JobRecommendationList>(
+          '/candidate/job-recommendations',
+          { token },
+        )
+
+        if (!isCancelled) {
+          setRecommendations(data.items)
+        }
+      } catch (error) {
+        if (isCancelled) {
+          return
+        }
+
+        setRecommendations([])
+        setRecommendationError(
+          error instanceof Error
+            ? error.message
+            : 'Không thể tải danh sách việc làm phù hợp.',
+        )
+      } finally {
+        if (!isCancelled) {
+          setIsRecommendationLoading(false)
+        }
+      }
+    }
+
+    void loadRecommendations()
+
+    return () => {
+      isCancelled = true
+    }
+  }, [token, cvId, reloadKey])
+
+  // Chấm lại toàn bộ tin đang tuyển với CV hiện tại.
+  async function handleRefreshRecommendations() {
+    if (!token || isRefreshingRecommendations) {
+      return
+    }
+
+    setIsRefreshingRecommendations(true)
+    setRecommendationError('')
+
+    try {
+      const data = await apiFetch<JobRecommendationList>(
+        '/candidate/job-recommendations',
+        { method: 'POST', token },
+      )
+
+      setRecommendations(data.items)
+    } catch (error) {
+      setRecommendationError(
+        error instanceof Error
+          ? error.message
+          : 'Không thể làm mới danh sách việc làm phù hợp.',
+      )
+    } finally {
+      setIsRefreshingRecommendations(false)
+    }
+  }
 
   // Yêu cầu backend trích xuất lại cho CV hiện tại.
   async function handleRerunExtraction() {
@@ -217,7 +310,13 @@ function CandidateCVPage() {
       const detail = await apiFetch<CandidateCV>('/candidate/cv', { token })
 
       setCV(detail ?? uploaded)
-      setSuccessMessage('Đã tải CV lên thành công.')
+
+      // Buộc tải lại kết quả trích xuất và danh sách việc làm gợi ý của
+      // CV vừa tải lên, thay vì giữ lại số liệu của CV cũ.
+      setReloadKey((previous) => previous + 1)
+      setSuccessMessage(
+        'Đã tải CV lên thành công. Gợi ý việc làm đã được chấm lại theo CV mới.',
+      )
       resetFileInput()
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
@@ -273,6 +372,8 @@ function CandidateCVPage() {
       setCV(null)
       setExtraction(null)
       setExtractionError('')
+      setRecommendations([])
+      setRecommendationError('')
       setSuccessMessage('Đã xóa CV.')
       resetFileInput()
     } catch (error) {
@@ -433,6 +534,16 @@ function CandidateCVPage() {
           errorMessage={extractionError}
           hasText={Boolean(cv.extracted_text)}
           onRerun={handleRerunExtraction}
+        />
+      )}
+
+      {cv && (
+        <JobRecommendationCard
+          recommendations={recommendations}
+          isLoading={isRecommendationLoading}
+          isRefreshing={isRefreshingRecommendations}
+          errorMessage={recommendationError}
+          onRefresh={handleRefreshRecommendations}
         />
       )}
     </section>

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import JobMatchCard from '../components/JobMatchCard'
 import { useAuth } from '../auth/useAuth'
 import { ApiError, apiFetch } from '../lib/api'
-import type { CandidateApplication, PublicJob } from '../types'
+import type { CandidateApplication, JobMatch, PublicJob } from '../types'
 
 // Trang chi tiết một việc làm, kèm nút ứng tuyển cho ứng viên.
 function JobDetailPage() {
@@ -17,6 +18,13 @@ function JobDetailPage() {
   const [isApplying, setIsApplying] = useState(false)
   const [applicationError, setApplicationError] = useState('')
   const [needsProfile, setNeedsProfile] = useState(false)
+
+  const [match, setMatch] = useState<JobMatch | null>(null)
+  const [isMatchLoading, setIsMatchLoading] = useState(false)
+  const [isRerunningMatch, setIsRerunningMatch] = useState(false)
+  const [matchError, setMatchError] = useState('')
+  const [needsCV, setNeedsCV] = useState(false)
+  const [needsProfileForMatch, setNeedsProfileForMatch] = useState(false)
 
   const isCandidate = currentUser?.role === 'candidate'
 
@@ -98,6 +106,88 @@ function JobDetailPage() {
       isCancelled = true
     }
   }, [isCandidate, jobId, token])
+
+  // Ứng viên đã đăng nhập thì lấy luôn điểm phù hợp của tin đang xem.
+  useEffect(() => {
+    let isCancelled = false
+
+    async function loadMatch() {
+      if (!token || !isCandidate || !jobId) {
+        setMatch(null)
+        return
+      }
+
+      setIsMatchLoading(true)
+      setMatchError('')
+      setNeedsCV(false)
+      setNeedsProfileForMatch(false)
+
+      try {
+        const data = await apiFetch<JobMatch>(
+          `/candidate/jobs/${jobId}/match`,
+          { token },
+        )
+
+        if (!isCancelled) {
+          setMatch(data)
+        }
+      } catch (error) {
+        if (isCancelled) {
+          return
+        }
+
+        setMatch(null)
+
+        // 404 ở đây nghĩa là chưa có CV nào, 409 là chưa tạo hồ sơ.
+        if (error instanceof ApiError && error.status === 404) {
+          setNeedsCV(true)
+        } else if (error instanceof ApiError && error.status === 409) {
+          setNeedsProfileForMatch(true)
+        } else {
+          setMatchError(
+            error instanceof Error
+              ? error.message
+              : 'Không thể chấm điểm phù hợp.',
+          )
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsMatchLoading(false)
+        }
+      }
+    }
+
+    void loadMatch()
+
+    return () => {
+      isCancelled = true
+    }
+  }, [isCandidate, jobId, token])
+
+  // Chấm lại điểm cho tin đang xem, dùng khi tin vừa được sửa nội dung.
+  async function handleRerunMatch() {
+    if (!token || !jobId || isRerunningMatch) {
+      return
+    }
+
+    setIsRerunningMatch(true)
+    setMatchError('')
+
+    try {
+      const data = await apiFetch<JobMatch>(
+        `/candidate/jobs/${jobId}/match`,
+        { method: 'POST', token },
+      )
+
+      setMatch(data)
+    } catch (error) {
+      setMatchError(
+        error instanceof Error ? error.message : 'Không thể chấm lại điểm.',
+      )
+    } finally {
+      setIsRerunningMatch(false)
+    }
+  }
 
   async function handleApply() {
     if (!token || !jobId) {
@@ -188,6 +278,18 @@ function JobDetailPage() {
           <p className="mt-1 whitespace-pre-line">{job.requirements}</p>
         </div>
       </div>
+
+      {isCandidate && (
+        <JobMatchCard
+          match={match}
+          isLoading={isMatchLoading}
+          isRerunning={isRerunningMatch}
+          errorMessage={matchError}
+          needsCV={needsCV}
+          needsProfile={needsProfileForMatch}
+          onRerun={handleRerunMatch}
+        />
+      )}
 
       <div className="mt-6 border-t border-slate-200 pt-6">
         {!currentUser ? (

@@ -161,3 +161,43 @@ export type CVExtraction = {
   model_name: string | null
   extracted_at: string
 }
+
+// Điểm phù hợp giữa CV của ứng viên và một tin tuyển dụng.
+export type JobMatch = {
+  id: number
+  cv_id: number
+  job_id: number
+  // Ba điểm số đều nằm trong khoảng 0 đến 100.
+  semantic_score: number
+  skill_score: number
+  overall_score: number
+  matched_skills: string[]
+  missing_skills: string[]
+  // Lời giải thích do LLM sinh ra, chưa dùng ở giai đoạn này.
+  explanation: string | null
+  // Tên cách tính đã dùng, ví dụ tên mô hình sinh vector.
+  model_name: string | null
+  created_at: string
+}
+
+// Một việc làm được gợi ý cho ứng viên, kèm điểm phù hợp với CV hiện tại.
+export type JobRecommendation = {
+  job_id: number
+  title: string
+  company_name: string
+  location: string | null
+  employment_type: string | null
+  semantic_score: number
+  skill_score: number
+  overall_score: number
+  matched_skills: string[]
+  missing_skills: string[]
+  model_name: string | null
+  created_at: string
+}
+
+// Danh sách việc làm gợi ý, sắp theo điểm phù hợp giảm dần.
+export type JobRecommendationList = {
+  items: JobRecommendation[]
+  total: number
+}
