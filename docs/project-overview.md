@@ -132,9 +132,9 @@ Các bảng đã được thiết kế:
 
 - `job_applications`: đơn ứng tuyển của ứng viên và trạng thái xét duyệt.
 
-Bảng `cvs` đã được sử dụng từ giai đoạn CV, bảng `cv_extractions` được sử dụng
-từ giai đoạn trích xuất thông tin. Bảng `job_matches` đã có trong mô hình dữ liệu
-nhưng chưa được sử dụng, vì phần so khớp chưa triển khai.
+Bảng `cvs` đã được sử dụng từ giai đoạn CV, bảng `cv_extractions` từ giai đoạn
+trích xuất thông tin, bảng `job_matches` từ giai đoạn so khớp ngữ nghĩa. Toàn bộ
+bảng trong mô hình dữ liệu hiện đều đã được sử dụng.
 
 ## 9. Phạm vi hiện tại
 
@@ -155,9 +155,15 @@ phương pháp dựa trên quy tắc kết hợp từ điển kỹ năng, tên p
 trong cột `model_name`. Ứng viên xem được kết quả và yêu cầu trích xuất lại. Chi
 tiết xem `docs/cv-extraction.md`.
 
-Giai đoạn tiếp theo là Sentence Transformers và so khớp ngữ nghĩa giữa CV và tin
-tuyển dụng, ghi kết quả vào bảng `job_matches`. Sau đó mới tới đề xuất việc làm
-và LLM.
+Phần so khớp ngữ nghĩa đã hoàn thiện: hệ thống sinh vector cho văn bản CV và văn
+bản tin tuyển dụng bằng Sentence Transformers, tính điểm ngữ nghĩa, điểm kỹ năng
+và điểm tổng hợp, ghi vào bảng `job_matches` kèm tên cách tính. Ứng viên xem được
+điểm phù hợp của từng tin và danh sách việc làm được đề xuất theo CV hiện tại.
+Chi tiết xem `docs/semantic-matching.md`.
+
+Giai đoạn tiếp theo là mô hình phân loại nhóm ngành của CV, huấn luyện trên dữ
+liệu công khai và dùng để lọc trước khi chấm điểm. Sau đó mới tới LLM sinh lời
+giải thích cho cột `explanation`.
 
 Chưa thực hiện:
 

@@ -15,7 +15,7 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-Toàn bộ 141 kiểm thử backend phải pass, lint không báo lỗi và build thành công
+Toàn bộ 204 kiểm thử backend phải pass, lint không báo lỗi và build thành công
 trước khi commit.
 
 ## Cách tổ chức
@@ -23,6 +23,11 @@ trước khi commit.
 Mỗi kiểm thử chạy trên một database SQLite riêng nằm trong bộ nhớ, được tạo mới
 và xóa đi sau mỗi lần chạy. Database thật `backend/job_portal.db` không bị đụng
 tới.
+
+Kiểm thử không tải mô hình ngôn ngữ: `conftest.py` đặt biến môi trường
+`MATCH_USE_EMBEDDING_MODEL=0` trước khi nạp ứng dụng, nên phần so khớp chạy bằng
+cách tính dự phòng `tfidf-cosine-v1`. Nhờ vậy kiểm thử chạy nhanh và không cần
+mạng.
 
 File CV trong kiểm thử cũng vậy: fixture `cv_upload_dir` trong `conftest.py` tự
 động trỏ thư mục lưu CV sang thư mục tạm của pytest, nên không kiểm thử nào ghi
@@ -38,7 +43,7 @@ vào `backend/uploads/`.
 | File | Số lượng | Nội dung |
 |---|---:|---|
 | `test_auth.py` | 1 | Luồng tích hợp xuyên suốt: đăng ký, đăng nhập, hồ sơ hai vai trò, đăng tin, ứng tuyển, hủy ứng tuyển |
-| `test_dependencies.py` | 2 | Dependency kiểm tra vai trò cho phép và từ chối đúng |
+| `test_dependencies.py` | 4 | Dependency kiểm tra vai trò cho phép và từ chối đúng |
 | `test_security.py` | 8 | API cần đăng nhập trả `401`; token dị dạng, hết hạn, ký bằng khóa khác, trỏ tới tài khoản không tồn tại đều bị từ chối; mật khẩu không lọt ra response; email không phân biệt hoa thường |
 | `test_permissions.py` | 9 | Hai vai trò không dùng được API của nhau; nhà tuyển dụng không đọc, sửa được tin và ứng viên của doanh nghiệp khác; ứng viên chỉ thấy và hủy được đơn của mình; chưa có hồ sơ thì không ứng tuyển, không đăng tin; không ứng tuyển trùng hoặc vào tin đã tạm dừng |
 | `test_public_jobs.py` | 12 | Tìm kiếm theo tiêu đề, mô tả, yêu cầu, tên doanh nghiệp; lọc đơn và lọc kết hợp; phân trang không trùng dữ liệu; tin tạm dừng bị loại khỏi kết quả và dropdown; tham số phân trang sai; danh sách giá trị cố định và việc từ chối giá trị lạ |
@@ -49,6 +54,11 @@ vào `backend/uploads/`.
 | `test_cv_api.py` | 19 | Tải lên và đọc được nội dung; PDF ảnh lưu với trạng thái `no_text`; file mới thay thế file cũ trên đĩa; chưa có hồ sơ; sai vai trò; chưa đăng nhập; sai đuôi file, sai MIME, đổi đuôi, file rỗng, quá dung lượng, PDF mật khẩu, PDF hỏng; chỉ xem được CV của mình; tải lại đúng file gốc; xóa CV kèm file |
 | `test_cv_extract.py` | 24 | Văn bản rỗng và `None`; CV tiếng Việt và tiếng Anh; kỹ năng trong mục kỹ năng và trong toàn văn bản; không trùng lặp; học vấn, kinh nghiệm và khoảng thời gian; CV không có tiêu đề mục; CV không dấu; CV thiếu mục kinh nghiệm; văn bản lộn xộn; nhiều mục kinh nghiệm; giới hạn độ dài tóm tắt; kiểu dữ liệu lưu được vào cột JSON |
 | `test_cv_extraction_api.py` | 16 | Tải CV lên là có kết quả trích xuất; kết quả gắn đúng CV hiện tại; học vấn, kinh nghiệm, tóm tắt; CV `no_text` cho kết quả rỗng; trích xuất lại không tạo thêm bản ghi; CV cũ chưa trích xuất; tải CV mới và xóa CV thì kết quả cũ bị thay thế hoặc xóa theo; chưa có CV, chưa có hồ sơ; chỉ xem được kết quả của mình; sai vai trò; chưa đăng nhập; tài khoản bị khóa |
+| `test_embedding.py` | 9 | Tên cách tính khi tắt mô hình; văn bản giống hệt nhau cho điểm cao; văn bản liên quan hơn văn bản không liên quan; điểm luôn trong khoảng 0 đến 1; văn bản rỗng và `None`; danh sách rỗng; giữ đúng thứ tự và số lượng kết quả; không phân biệt hoa thường và dấu tiếng Việt; văn bản quá dài |
+| `test_job_skills.py` | 9 | Đọc kỹ năng từ phần yêu cầu và phần mô tả; không trả về kỹ năng trùng; tin không nêu công nghệ; văn bản rỗng và `None`; chỉ nhận kỹ năng có trong từ điển; giới hạn số kỹ năng; ghép các phần của tin thành một chuỗi |
+| `test_matching.py` | 14 | Kết quả có đủ các trường; điểm trong khoảng 0 đến 100; tin đúng ngành cao điểm hơn tin khác ngành; kỹ năng khớp và còn thiếu; khớp đủ và không khớp kỹ năng nào; tin không nêu công nghệ; CV chưa trích xuất; CV không có chữ; chấm nhiều tin cùng lúc cho kết quả như chấm từng tin; danh sách tin rỗng; kỹ năng viết hoa thường khác nhau |
+| `test_job_match_api.py` | 16 | Trả về đủ các trường; kỹ năng khớp và còn thiếu; kết quả được lưu và dùng lại; chấm lại không tạo thêm bản ghi; chưa có CV, chưa có hồ sơ; tin không tồn tại, tin tạm dừng, doanh nghiệp bị khóa; CV không có chữ; sai vai trò; chưa đăng nhập; mỗi ứng viên chỉ thấy kết quả của CV mình; tải CV mới, xóa CV và trích xuất lại thì kết quả cũ bị thay hoặc xóa |
+| `test_job_recommendation_api.py` | 15 | Tải CV lên là có ngay danh sách gợi ý; tin đúng ngành đứng đầu; mỗi gợi ý đủ thông tin hiển thị; giới hạn số lượng và giá trị `limit` sai; tin đăng sau được chấm bổ sung; tin tạm dừng và doanh nghiệp bị khóa không hiện; chạy lại không tạo thêm bản ghi; tải CV mới thì gợi ý được chấm lại; chưa có CV, chưa có hồ sơ; không có tin nào; sai vai trò; chưa đăng nhập |
 | `test_validation.py` | 9 | Mật khẩu ngắn; trường bắt buộc chỉ có khoảng trắng; cắt khoảng trắng thừa; định dạng số điện thoại đúng và sai; website thiếu giao thức; ba trường của tin tuyển dụng |
 
 ## Nguyên tắc khi thêm kiểm thử
