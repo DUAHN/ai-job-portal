@@ -1,0 +1,166 @@
+# So khớp ngữ nghĩa và đề xuất việc làm
+
+Tài liệu mô tả cách hệ thống chấm mức độ phù hợp giữa CV của ứng viên và tin
+tuyển dụng, cách xếp hạng việc làm gợi ý, giới hạn của cách làm hiện tại và
+hướng nâng cấp.
+
+## 1. Vị trí trong quy trình
+
+```
+cvs.extracted_text      ─┐
+                         ├─ embedding.py ─→ semantic_score
+jobs.title + description ┘   (vector và cosine)
++ requirements
+
+cv_extractions.skills   ─┐
+                         ├─ job_skills.py ─→ skill_score
+jobs.requirements       ─┘   matching.py      matched_skills
++ description                                 missing_skills
+
+                                 ↓
+                         overall_score
+                                 ↓
+                     job_matches (một bản ghi cho mỗi cặp CV và tin)
+```
+
+Việc chấm điểm chạy ngay trong request, không chạy nền. Có ba thời điểm:
+
+1. Khi ứng viên tải CV lên: chấm với toàn bộ tin đang tuyển, tối đa 100 tin.
+2. Khi ứng viên mở một tin chưa từng chấm: chấm riêng cặp đó rồi lưu lại.
+3. Khi ứng viên bấm chấm lại hoặc làm mới gợi ý.
+
+## 2. Các file liên quan
+
+| File | Vai trò |
+|---|---|
+| `backend/app/embedding.py` | Sinh vector cho văn bản và đo độ tương đồng |
+| `backend/app/job_skills.py` | Đọc yêu cầu kỹ năng từ tin tuyển dụng |
+| `backend/app/matching.py` | Tính ba điểm số, không đụng tới database |
+| `backend/app/match_service.py` | Nối phần tính toán với database, ghi bảng `job_matches` |
+| `backend/app/routers/job_matches.py` | Bốn API xem điểm và xem gợi ý |
+| `backend/tests/test_embedding.py` | Kiểm thử phần sinh vector |
+| `backend/tests/test_job_skills.py` | Kiểm thử phần đọc kỹ năng của tin |
+| `backend/tests/test_matching.py` | Kiểm thử phần tính điểm |
+| `backend/tests/test_job_match_api.py` | Kiểm thử API điểm phù hợp của một tin |
+| `backend/tests/test_job_recommendation_api.py` | Kiểm thử API đề xuất việc làm |
+| `frontend/src/components/JobMatchCard.tsx` | Khối điểm phù hợp ở trang chi tiết việc làm |
+| `frontend/src/components/JobRecommendationCard.tsx` | Khối việc làm gợi ý ở trang CV của tôi |
+| `frontend/src/lib/matchScore.ts` | Chia điểm thành bốn mức và chọn màu hiển thị |
+
+## 3. Điểm ngữ nghĩa
+
+Mô hình mặc định là `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`,
+một mô hình đa ngôn ngữ nên đọc được cả CV tiếng Việt lẫn tiếng Anh. Mô hình
+được tải về máy trong lần chạy đầu tiên, các lần sau chạy hoàn toàn offline, và
+chỉ được nạp vào bộ nhớ một lần cho cả vòng đời của tiến trình backend.
+
+Toàn văn CV và văn bản tin tuyển dụng (tiêu đề, mô tả, yêu cầu ghép lại) được
+biến thành hai vector, `semantic_score` là cosine giữa hai vector đó, quy về
+thang 0 đến 100.
+
+Hai biến môi trường điều khiển phần này:
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `MATCH_EMBEDDING_MODEL` | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | Tên mô hình dùng để sinh vector |
+| `MATCH_USE_EMBEDDING_MODEL` | `1` | Đặt `0` để bỏ qua mô hình và dùng cách dự phòng |
+
+**Cách dự phòng.** Nếu không nạp được mô hình vì bất kỳ lý do gì — chưa cài được
+thư viện, chưa tải được mô hình, máy thiếu bộ nhớ — hệ thống tự chuyển sang
+`tfidf-cosine-v1`, một cách tính TF-IDF viết thuần Python, chỉ so trùng từ chứ
+không hiểu ngữ nghĩa. Điểm sẽ kém chính xác hơn nhưng hệ thống không dừng. Toàn
+bộ kiểm thử chạy ở chế độ này nên không cần tải mô hình và không cần mạng.
+
+Cột `model_name` của mỗi bản ghi `job_matches` luôn ghi tên cách tính đã thực sự
+được dùng, nên nhìn vào dữ liệu là biết điểm đó do mô hình hay do cách dự phòng
+sinh ra.
+
+## 4. Điểm kỹ năng
+
+Kỹ năng của tin tuyển dụng được đọc từ `requirements` và `description` bằng
+chính từ điển của phần trích xuất CV (`skill_dictionary.py`), nên tên kỹ năng ở
+hai bên luôn cùng một bộ tên chuẩn.
+
+Chỉ những kỹ năng **có trong từ điển** mới được nhận. Tin tuyển dụng là văn xuôi
+tự do, nếu nhận cả các cụm lạ thì câu như "chăm chỉ, trung thực, chịu được áp
+lực" sẽ bị coi là kỹ năng và hiện lên thành kỹ năng ứng viên còn thiếu.
+
+Phần yêu cầu nhận cả tên viết tắt ngắn như `JS`, `SQL`, `R`; phần mô tả chỉ nhận
+các tên đủ dài, để tránh nhầm chữ thường thành tên công nghệ.
+
+```
+skill_score = số kỹ năng khớp / số kỹ năng tin yêu cầu × 100
+```
+
+So sánh bỏ dấu và không phân biệt hoa thường, nên `python`, `Python` và `PYTHON`
+là một. Kỹ năng tin yêu cầu mà CV có thì vào `matched_skills`, còn lại vào
+`missing_skills`, mỗi danh sách tối đa 30 mục.
+
+## 5. Điểm tổng hợp
+
+```
+overall_score = semantic_score × 0.6 + skill_score × 0.4
+```
+
+Tỉ lệ nằm ở hằng số `SEMANTIC_WEIGHT` và `SKILL_WEIGHT` trong `matching.py`.
+
+Trường hợp riêng: tin tuyển dụng không nêu công nghệ nào nên không nhận ra kỹ
+năng nào thì `skill_score` không có ý nghĩa, khi đó `overall_score` lấy trọn
+theo `semantic_score` thay vì bị kéo xuống oan.
+
+Bốn mức hiển thị trên giao diện:
+
+| Điểm tổng | Nhãn | Màu |
+|---|---|---|
+| Từ 75 | Rất phù hợp | Xanh lá |
+| Từ 50 đến dưới 75 | Phù hợp | Xanh dương |
+| Từ 30 đến dưới 50 | Phù hợp một phần | Vàng |
+| Dưới 30 | Ít phù hợp | Xám |
+
+## 6. Các trường hợp đã xử lý
+
+| Trường hợp | Kết quả |
+|---|---|
+| CV chưa được trích xuất kỹ năng | Vẫn chấm được, `skill_score` bằng 0, điểm dựa vào phần ngữ nghĩa |
+| CV có `processing_status` là `no_text` nhưng còn danh sách kỹ năng | Dùng danh sách kỹ năng làm văn bản đại diện cho CV |
+| CV không có chữ và cũng không có kỹ năng | Cả ba điểm bằng 0, không báo lỗi |
+| Tin tuyển dụng đã tạm dừng | Trả `404`, không chấm; tin cũng biến mất khỏi danh sách gợi ý |
+| Tin của nhà tuyển dụng đang bị khóa | Xử lý giống tin đã tạm dừng |
+| Tin không nêu kỹ năng nào | Điểm tổng lấy theo điểm ngữ nghĩa |
+| Chấm lại một cặp CV và tin | Ghi đè bản ghi cũ, không tạo thêm bản ghi |
+| Tải CV mới, xóa CV, trích xuất lại | Kết quả cũ bị xóa vì không còn đúng với nội dung CV |
+| Tin đăng sau khi ứng viên đã tải CV | Được chấm bổ sung khi ứng viên mở tin hoặc làm mới gợi ý |
+| Chấm điểm lúc tải CV gặp trục trặc | Bỏ qua trong một savepoint riêng, CV vẫn được lưu bình thường |
+
+Mỗi cặp `cv_id` và `job_id` chỉ có đúng một bản ghi, ràng buộc bằng
+`UniqueConstraint` trên bảng `job_matches`.
+
+Ứng viên chỉ đụng được CV của chính mình: mọi endpoint đều lấy CV theo hồ sơ của
+tài khoản đang đăng nhập, không nhận `cv_id` từ người gọi.
+
+## 7. Giới hạn của cách làm hiện tại
+
+- Kỹ năng nằm ngoài từ điển thì tin tuyển dụng không nhận ra, nên không vào
+  `matched_skills` hay `missing_skills`.
+- Điểm ngữ nghĩa so toàn văn CV với toàn văn tin, chưa tách riêng phần kinh
+  nghiệm hay học vấn để so từng phần.
+- Hệ thống chưa phân biệt kỹ năng bắt buộc và kỹ năng "là lợi thế", hai loại
+  hiện có trọng số như nhau.
+- Số năm kinh nghiệm, mức lương và địa điểm chưa được đưa vào điểm.
+- Tỉ lệ 60/40 do chọn tay, chưa dựa trên dữ liệu gán nhãn.
+- Cột `explanation` vẫn để trống, phần lời giải thích dành cho LLM.
+- Mỗi lần chấm giới hạn 100 tin, chưa phù hợp khi hệ thống có rất nhiều tin.
+
+## 8. Hướng nâng cấp
+
+Cột `model_name` cho phép so sánh kết quả của nhiều cách tính trên cùng một cặp
+CV và tin. Khi thay cách tính mới, chỉ cần sửa `embedding.py` hoặc `matching.py`
+và đổi tên phương pháp; phần API, database và giao diện không phải sửa.
+
+Thứ tự dự kiến:
+
+1. Mô hình phân loại nhóm ngành cho CV, dùng để lọc trước khi chấm điểm ngữ
+   nghĩa, cũng là mô hình tự huấn luyện đầu tiên của đề tài.
+2. LLM sinh lời giải thích cho từng kết quả, ghi vào cột `explanation`.
+3. Học trọng số kết hợp `semantic_score` và `skill_score` từ dữ liệu gán nhãn,
+   thay cho tỉ lệ 60/40 chọn tay.

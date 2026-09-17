@@ -125,7 +125,27 @@ backend, xóa `backend/job_portal.db`, khởi động lại backend.
 - [ ] Xóa CV: khung trích xuất biến mất
 - [ ] Nhà tuyển dụng gọi thẳng `/candidate/cv/extraction` trên Swagger: nhận `403`
 
-## 12. Giao diện
+## 12. Điểm phù hợp và việc làm được đề xuất
+
+- [ ] Đăng một tin đúng ngành với CV và một tin trái ngành hẳn
+- [ ] Ứng viên tải CV lên: khối "Việc làm phù hợp với CV của bạn" hiện ở cuối trang CV của tôi
+- [ ] Tin đúng ngành đứng trên, điểm cao hơn hẳn tin trái ngành
+- [ ] Mỗi dòng gợi ý có tên tin, doanh nghiệp, địa điểm, điểm, thanh màu và kỹ năng
+- [ ] Bấm tên tin trong danh sách gợi ý: chuyển sang trang chi tiết đúng tin đó
+- [ ] Trang chi tiết việc làm hiện khối "Mức độ phù hợp với CV của bạn" phía trên nút Ứng tuyển
+- [ ] Khối này có điểm tổng, hai điểm thành phần, kỹ năng đã có và kỹ năng còn thiếu
+- [ ] Dòng cuối khối ghi tên mô hình và thời điểm chấm
+- [ ] Bấm Chấm lại: thời điểm chấm đổi, điểm giữ nguyên nếu tin không đổi
+- [ ] Bấm Làm mới gợi ý: danh sách tải lại, không sinh thêm dòng trùng
+- [ ] Tải lên một CV khác hẳn ngành: cả khối trích xuất và khối gợi ý tự đổi, không cần F5
+- [ ] Nhà tuyển dụng tạm dừng tin: tin đó biến mất khỏi danh sách gợi ý của ứng viên
+- [ ] Ứng viên chưa tải CV mở trang chi tiết việc làm: hiện nhắc tải CV kèm liên kết
+- [ ] Ứng viên chưa có hồ sơ: hiện nhắc tạo hồ sơ kèm liên kết
+- [ ] Đăng xuất rồi mở lại trang chi tiết việc làm: khối điểm phù hợp không hiện
+- [ ] Đăng nhập bằng nhà tuyển dụng mở trang chi tiết việc làm: khối điểm phù hợp không hiện
+- [ ] Nhà tuyển dụng gọi thẳng `/candidate/job-recommendations` trên Swagger: nhận `403`
+
+## 13. Giao diện
 
 - [ ] Thu cửa sổ xuống chiều rộng điện thoại: không có thanh cuộn ngang
 - [ ] Danh sách việc làm chuyển về một cột

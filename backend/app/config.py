@@ -42,3 +42,21 @@ CV_MAX_SIZE_BYTES = CV_MAX_SIZE_MB * 1024 * 1024
 # Giai đoạn này chỉ nhận PDF.
 CV_ALLOWED_EXTENSIONS = {".pdf"}
 CV_ALLOWED_CONTENT_TYPES = {"application/pdf"}
+
+
+# ---- So khớp ngữ nghĩa giữa CV và tin tuyển dụng ----
+
+# Mô hình Sentence Transformers dùng để sinh vector cho văn bản.
+# Mô hình đa ngôn ngữ nên hiểu được cả CV tiếng Việt lẫn tiếng Anh.
+# Lần chạy đầu tiên sẽ tải mô hình về máy, các lần sau dùng bản đã tải.
+MATCH_EMBEDDING_MODEL = os.getenv(
+    "MATCH_EMBEDDING_MODEL",
+    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+)
+
+# Đặt MATCH_USE_EMBEDDING_MODEL=0 để bỏ qua mô hình và dùng cách tính
+# dự phòng. Kiểm thử luôn chạy ở chế độ này để không phải tải mô hình.
+MATCH_USE_EMBEDDING_MODEL = os.getenv(
+    "MATCH_USE_EMBEDDING_MODEL",
+    "1",
+).strip().lower() not in {"0", "false", "no"}

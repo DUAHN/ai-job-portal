@@ -382,3 +382,54 @@ class CVExtractionResponse(BaseModel):
     model_name: str | None
 
     extracted_at: datetime
+
+
+# Kết quả đánh giá mức độ phù hợp giữa CV của ứng viên và một tin tuyển dụng.
+class JobMatchResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    cv_id: int
+    job_id: int
+
+    # Ba điểm số đều nằm trong khoảng từ 0 đến 100.
+    semantic_score: float
+    skill_score: float
+    overall_score: float
+
+    # Kỹ năng tin tuyển dụng yêu cầu mà CV đã thể hiện, và phần còn thiếu.
+    matched_skills: list[str]
+    missing_skills: list[str]
+
+    # Lời giải thích do LLM sinh ra, chưa dùng ở giai đoạn này.
+    explanation: str | None
+
+    # Tên cách tính đã dùng, ví dụ tên mô hình sinh vector.
+    model_name: str | None
+
+    created_at: datetime
+
+
+# Một việc làm được gợi ý cho ứng viên, kèm điểm phù hợp với CV hiện tại.
+class JobRecommendationResponse(BaseModel):
+    job_id: int
+    title: str
+    company_name: str
+    location: str | None
+    employment_type: str | None
+
+    semantic_score: float
+    skill_score: float
+    overall_score: float
+
+    matched_skills: list[str]
+    missing_skills: list[str]
+
+    model_name: str | None
+    created_at: datetime
+
+
+# Danh sách việc làm gợi ý, sắp theo điểm phù hợp giảm dần.
+class JobRecommendationListResponse(BaseModel):
+    items: list[JobRecommendationResponse]
+    total: int

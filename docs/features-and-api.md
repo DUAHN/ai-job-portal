@@ -1,7 +1,8 @@
 # Chức năng và API
 
-Tài liệu này mô tả phần web nền tảng, phần CV và phần trích xuất thông tin từ CV
-đã hoàn thiện. Phần so khớp ngữ nghĩa, đề xuất việc làm và LLM chưa triển khai.
+Tài liệu này mô tả phần web nền tảng, phần CV, phần trích xuất thông tin từ CV và
+phần so khớp ngữ nghĩa kèm đề xuất việc làm đã hoàn thiện. Phần LLM sinh lời giải
+thích chưa triển khai.
 
 ## 1. Chức năng theo vai trò
 
@@ -22,6 +23,10 @@ Tài liệu này mô tả phần web nền tảng, phần CV và phần trích x
   và xóa CV.
 - Xem thông tin hệ thống trích xuất từ CV: kỹ năng, học vấn, kinh nghiệm và tóm
   tắt; yêu cầu trích xuất lại.
+- Xem mức độ phù hợp giữa CV của mình và một tin tuyển dụng, gồm điểm tổng, hai
+  điểm thành phần, kỹ năng đã có và kỹ năng còn thiếu; yêu cầu chấm lại.
+- Xem danh sách việc làm phù hợp nhất với CV hiện tại, xếp theo điểm giảm dần;
+  yêu cầu làm mới danh sách.
 
 ### Nhà tuyển dụng
 
@@ -47,6 +52,8 @@ Tài liệu này mô tả phần web nền tảng, phần CV và phần trích x
 | Ứng tuyển và hủy ứng tuyển | Không | Có | Không | Không |
 | Tải lên và quản lý CV | Không | Có | Không | Không |
 | Xem và chạy lại trích xuất thông tin CV | Không | Có | Không | Không |
+| Xem điểm phù hợp với tin tuyển dụng | Không | Có | Không | Không |
+| Xem danh sách việc làm được đề xuất | Không | Có | Không | Không |
 | Xem ứng viên của tin mình đăng | Không | Không | Có | Không |
 | Đổi trạng thái đơn ứng tuyển | Không | Không | Có | Không |
 | Khóa tài khoản, ẩn tin | Không | Không | Không | Có |
@@ -138,6 +145,18 @@ tuyển. `GET /job-options` trả về toàn bộ danh sách cố định để 
 | `DELETE` | `/candidate/cv` | Ứng viên, chỉ CV của mình |
 | `GET` | `/candidate/cv/extraction` | Ứng viên, chỉ CV của mình. Kết quả trích xuất mới nhất |
 | `POST` | `/candidate/cv/extraction` | Ứng viên, chỉ CV của mình. Trích xuất lại, đè kết quả cũ |
+
+### So khớp và đề xuất việc làm
+
+| Phương thức | Đường dẫn | Quyền |
+|---|---|---|
+| `GET` | `/candidate/jobs/{job_id}/match` | Ứng viên, chỉ CV của mình. Có kết quả lưu thì trả về ngay |
+| `POST` | `/candidate/jobs/{job_id}/match` | Ứng viên, chỉ CV của mình. Chấm lại, đè kết quả cũ |
+| `GET` | `/candidate/job-recommendations` | Ứng viên, chỉ CV của mình. Danh sách việc làm phù hợp |
+| `POST` | `/candidate/job-recommendations` | Ứng viên, chỉ CV của mình. Chấm lại toàn bộ tin đang tuyển |
+
+Tham số `limit` của hai API đề xuất: mặc định `10`, tối đa `50`, giá trị ngoài
+khoảng cho phép bị từ chối với mã `422`.
 
 ### Quản trị
 
@@ -239,7 +258,35 @@ Tải lên CV mới hoặc xóa CV thì bản ghi trích xuất cũ bị xóa th
 
 Cách làm và giới hạn của phương pháp hiện tại xem `docs/cv-extraction.md`.
 
-## 8. Giá trị cố định khi đăng tin
+## 8. So khớp ngữ nghĩa và đề xuất việc làm
+
+Hệ thống chấm mức độ phù hợp giữa CV của ứng viên và tin tuyển dụng, lưu vào bảng
+`job_matches`. Mỗi cặp CV và tin giữ đúng một bản ghi.
+
+| Cột | Nội dung |
+|---|---|
+| `semantic_score` | Mức giống nhau về nội dung giữa văn bản CV và văn bản tin, thang 0 đến 100 |
+| `skill_score` | Tỉ lệ kỹ năng tin yêu cầu mà CV đã thể hiện, thang 0 đến 100 |
+| `overall_score` | Điểm tổng hợp, mặc định 60% ngữ nghĩa cộng 40% kỹ năng |
+| `matched_skills` | Kỹ năng tin yêu cầu và CV đã có |
+| `missing_skills` | Kỹ năng tin yêu cầu nhưng CV chưa thể hiện |
+| `explanation` | Lời giải thích, dành cho giai đoạn LLM, hiện luôn rỗng |
+| `model_name` | Tên cách tính đã dùng, ví dụ tên mô hình sinh vector |
+
+Điểm được chấm ở ba thời điểm: khi ứng viên tải CV lên thì chấm với toàn bộ tin
+đang tuyển (tối đa 100 tin) để có sẵn danh sách đề xuất; khi ứng viên mở một tin
+chưa từng chấm; và khi ứng viên bấm chấm lại hoặc làm mới gợi ý.
+
+Chỉ tin đang tuyển của nhà tuyển dụng còn hoạt động mới được chấm và mới hiện
+trong danh sách đề xuất, giống điều kiện của phần việc làm công khai. Tin đã tạm
+dừng trả về `404`.
+
+Tải CV mới, xóa CV hoặc trích xuất lại đều xóa kết quả cũ, vì điểm gắn với nội
+dung CV tại thời điểm chấm.
+
+Cách tính, mô hình đang dùng và giới hạn xem `docs/semantic-matching.md`.
+
+## 9. Giá trị cố định khi đăng tin
 
 Địa điểm và loại hình không cho nhập tự do. Danh sách nằm ở
 `backend/app/job_options.py` và được backend kiểm tra lại, nên giá trị lạ gửi qua
@@ -250,7 +297,7 @@ Swagger hay công cụ khác đều bị từ chối với mã `422`.
 
 Loại hình: Toàn thời gian, Bán thời gian.
 
-## 9. Quy tắc kiểm tra dữ liệu nhập
+## 10. Quy tắc kiểm tra dữ liệu nhập
 
 | Trường | Quy tắc |
 |---|---|

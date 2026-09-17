@@ -1,0 +1,228 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import match_service
+from app.database import get_db
+from app.dependencies import candidate_required
+from app.models import CV, CandidateProfile, Job, JobMatch, User
+from app.schemas import (
+    JobMatchResponse,
+    JobRecommendationListResponse,
+    JobRecommendationResponse,
+)
+
+
+router = APIRouter(
+    prefix="/candidate",
+    tags=["Job Matching"],
+)
+
+
+# Ứng viên phải có hồ sơ trước khi xem điểm phù hợp.
+def get_candidate_profile(
+    current_user: User,
+    database_session: Session,
+) -> CandidateProfile:
+    profile = database_session.scalar(
+        select(CandidateProfile).where(
+            CandidateProfile.user_id == current_user.id
+        )
+    )
+
+    if not profile:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cần tạo hồ sơ ứng viên trước khi xem điểm phù hợp",
+        )
+
+    return profile
+
+
+# Mỗi ứng viên chỉ giữ một CV nên luôn lấy CV của hồ sơ đang đăng nhập.
+# Đây cũng là chỗ bảo đảm ứng viên không xem được kết quả của CV người khác.
+def get_current_cv(
+    profile: CandidateProfile,
+    database_session: Session,
+) -> CV:
+    cv = database_session.scalar(
+        select(CV).where(CV.candidate_profile_id == profile.id)
+    )
+
+    if not cv:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Chưa có CV nào được tải lên",
+        )
+
+    return cv
+
+
+# Chỉ chấm điểm với tin đang tuyển của nhà tuyển dụng còn hoạt động,
+# giống hệt điều kiện của phần việc làm công khai và phần ứng tuyển.
+def get_open_job(job_id: int, database_session: Session) -> Job:
+    job = database_session.scalar(
+        match_service.select_open_jobs(select(Job)).where(Job.id == job_id)
+    )
+
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Không tìm thấy công việc đang tuyển",
+        )
+
+    return job
+
+
+# Lấy CV của ứng viên đang đăng nhập, dùng chung cho mọi endpoint bên dưới.
+def get_own_cv(
+    current_user: User,
+    database_session: Session,
+) -> CV:
+    profile = get_candidate_profile(current_user, database_session)
+
+    return get_current_cv(profile, database_session)
+
+
+# Gộp một kết quả so khớp và tin tuyển dụng thành dữ liệu trả về.
+def create_recommendation_response(
+    match: JobMatch,
+    job: Job,
+    company_name: str,
+) -> JobRecommendationResponse:
+    return JobRecommendationResponse(
+        job_id=job.id,
+        title=job.title,
+        company_name=company_name,
+        location=job.location,
+        employment_type=job.employment_type,
+        semantic_score=match.semantic_score,
+        skill_score=match.skill_score,
+        overall_score=match.overall_score,
+        matched_skills=list(match.matched_skills or []),
+        missing_skills=list(match.missing_skills or []),
+        model_name=match.model_name,
+        created_at=match.created_at,
+    )
+
+
+# Đọc danh sách gợi ý đã lưu và chuyển thành dữ liệu trả về.
+def build_recommendation_list(
+    cv: CV,
+    database_session: Session,
+    limit: int,
+) -> JobRecommendationListResponse:
+    rows = match_service.get_recommendations(cv, database_session, limit)
+
+    items = [
+        create_recommendation_response(match, job, company_name)
+        for match, job, company_name in rows
+    ]
+
+    return JobRecommendationListResponse(items=items, total=len(items))
+
+
+# Xem điểm phù hợp giữa CV của mình và một tin tuyển dụng.
+# Đã chấm rồi thì trả về kết quả đã lưu, chưa có thì chấm và lưu lại.
+@router.get(
+    "/jobs/{job_id}/match",
+    response_model=JobMatchResponse,
+)
+def read_job_match(
+    job_id: int,
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+) -> JobMatch:
+    cv = get_own_cv(current_user, database_session)
+    job = get_open_job(job_id, database_session)
+
+    saved_match = match_service.find_saved_match(
+        cv.id,
+        job.id,
+        database_session,
+    )
+
+    if saved_match:
+        return saved_match
+
+    match = match_service.run_match(cv, job, database_session)
+
+    database_session.commit()
+    database_session.refresh(match)
+
+    return match
+
+
+# Chấm lại điểm phù hợp cho một cặp CV và tin, kết quả mới đè kết quả cũ.
+# Dùng khi tin tuyển dụng được sửa nội dung hoặc khi đổi cách tính.
+@router.post(
+    "/jobs/{job_id}/match",
+    response_model=JobMatchResponse,
+)
+def rerun_job_match(
+    job_id: int,
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+) -> JobMatch:
+    cv = get_own_cv(current_user, database_session)
+    job = get_open_job(job_id, database_session)
+
+    match = match_service.run_match(cv, job, database_session)
+
+    database_session.commit()
+    database_session.refresh(match)
+
+    return match
+
+
+# Các việc làm phù hợp nhất với CV hiện tại, sắp theo điểm giảm dần.
+# Danh sách được tạo sẵn ngay khi tải CV lên, nên ở đây chỉ đọc kết quả.
+# Trường hợp chưa có kết quả nào, ví dụ tin mới đăng sau khi tải CV, thì
+# chấm bổ sung rồi mới trả về.
+@router.get(
+    "/job-recommendations",
+    response_model=JobRecommendationListResponse,
+)
+def read_job_recommendations(
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+    limit: Annotated[
+        int,
+        Query(ge=1, le=match_service.MAX_RECOMMENDATION_LIMIT),
+    ] = match_service.DEFAULT_RECOMMENDATION_LIMIT,
+) -> JobRecommendationListResponse:
+    cv = get_own_cv(current_user, database_session)
+
+    result = build_recommendation_list(cv, database_session, limit)
+
+    if result.items:
+        return result
+
+    match_service.run_matches_for_open_jobs(cv, database_session)
+    database_session.commit()
+
+    return build_recommendation_list(cv, database_session, limit)
+
+
+# Chấm lại toàn bộ tin đang tuyển với CV hiện tại rồi trả về danh sách mới.
+# Dùng khi ứng viên bấm làm mới gợi ý.
+@router.post(
+    "/job-recommendations",
+    response_model=JobRecommendationListResponse,
+)
+def rerun_job_recommendations(
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+    limit: Annotated[
+        int,
+        Query(ge=1, le=match_service.MAX_RECOMMENDATION_LIMIT),
+    ] = match_service.DEFAULT_RECOMMENDATION_LIMIT,
+) -> JobRecommendationListResponse:
+    cv = get_own_cv(current_user, database_session)
+
+    match_service.run_matches_for_open_jobs(cv, database_session)
+    database_session.commit()
+
+    return build_recommendation_list(cv, database_session, limit)

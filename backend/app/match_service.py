@@ -1,0 +1,203 @@
+"""Chấm điểm phù hợp và lưu kết quả vào bảng job_matches.
+
+Đây là lớp nối giữa phần tính toán thuần (app/matching.py) và database.
+Cả router CV lẫn router so khớp đều dùng lại các hàm ở đây, nên logic
+chấm điểm chỉ nằm ở một chỗ duy nhất.
+"""
+
+from datetime import datetime, timezone
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from app.matching import match_cv_with_jobs
+from app.models import (
+    CV,
+    CVExtraction,
+    EmployerProfile,
+    Job,
+    JobMatch,
+    User,
+)
+
+
+# Số tin tối đa được chấm trong một lần chạy. Giới hạn để thao tác tải CV
+# lên không phải chờ quá lâu khi hệ thống có rất nhiều tin tuyển dụng.
+MAX_JOBS_PER_RUN = 100
+
+# Số việc làm gợi ý trả về mặc định.
+DEFAULT_RECOMMENDATION_LIMIT = 10
+MAX_RECOMMENDATION_LIMIT = 50
+
+
+# Danh sách kỹ năng đã trích xuất của một CV.
+# CV chưa được trích xuất thì trả về danh sách rỗng, khi đó điểm phù hợp
+# chỉ dựa vào phần ngữ nghĩa thay vì báo lỗi.
+def get_cv_skills(cv: CV, database_session: Session) -> list[str]:
+    extraction = database_session.scalar(
+        select(CVExtraction).where(CVExtraction.cv_id == cv.id)
+    )
+
+    if not extraction:
+        return []
+
+    return list(extraction.skills or [])
+
+
+# Điều kiện một tin được đem ra chấm điểm: tin đang tuyển và nhà tuyển
+# dụng còn hoạt động. Giống hệt điều kiện của phần việc làm công khai.
+def select_open_jobs(query):
+    return query.join(
+        EmployerProfile,
+        Job.employer_profile_id == EmployerProfile.id,
+    ).join(
+        User,
+        EmployerProfile.user_id == User.id,
+    ).where(
+        Job.is_active.is_(True),
+        User.is_active.is_(True),
+    )
+
+
+# Các tin đang tuyển, tin mới đăng được ưu tiên chấm trước.
+def get_open_jobs(
+    database_session: Session,
+    limit: int = MAX_JOBS_PER_RUN,
+) -> list[Job]:
+    return list(
+        database_session.scalars(
+            select_open_jobs(select(Job))
+            .order_by(Job.created_at.desc(), Job.id.desc())
+            .limit(limit)
+        ).all()
+    )
+
+
+# Xóa toàn bộ kết quả so khớp của một CV.
+# Dùng khi nội dung CV thay đổi nên kết quả cũ không còn đúng.
+def delete_matches(cv_id: int, database_session: Session) -> None:
+    database_session.execute(
+        delete(JobMatch).where(JobMatch.cv_id == cv_id)
+    )
+    database_session.flush()
+
+
+# Tìm kết quả đã lưu của một cặp CV và tin tuyển dụng.
+def find_saved_match(
+    cv_id: int,
+    job_id: int,
+    database_session: Session,
+) -> JobMatch | None:
+    return database_session.scalar(
+        select(JobMatch).where(
+            JobMatch.cv_id == cv_id,
+            JobMatch.job_id == job_id,
+        )
+    )
+
+
+# Ghi kết quả chấm điểm của một cặp CV và tin.
+# Mỗi cặp chỉ giữ một kết quả mới nhất nên bản cũ được ghi đè.
+def save_match(
+    cv_id: int,
+    job_id: int,
+    result: dict[str, object],
+    database_session: Session,
+) -> JobMatch:
+    match = find_saved_match(cv_id, job_id, database_session)
+
+    if match is None:
+        match = JobMatch(cv_id=cv_id, job_id=job_id)
+        database_session.add(match)
+
+    match.semantic_score = result["semantic_score"]
+    match.skill_score = result["skill_score"]
+    match.overall_score = result["overall_score"]
+    match.matched_skills = result["matched_skills"]
+    match.missing_skills = result["missing_skills"]
+    match.model_name = result["model_name"]
+    match.created_at = datetime.now(timezone.utc)
+
+    return match
+
+
+# Chuyển một tin tuyển dụng thành dữ liệu mà phần tính toán cần.
+def build_job_input(job: Job) -> dict[str, str | None]:
+    return {
+        "title": job.title,
+        "description": job.description,
+        "requirements": job.requirements,
+    }
+
+
+# Chấm một CV với nhiều tin cùng lúc rồi lưu tất cả kết quả.
+# Chấm theo lô nhanh hơn nhiều so với gọi từng tin một, vì mô hình sinh
+# vector cho cả danh sách trong một lần.
+def run_matches(
+    cv: CV,
+    jobs: list[Job],
+    database_session: Session,
+    cv_skills: list[str] | None = None,
+) -> list[JobMatch]:
+    if not jobs:
+        return []
+
+    skills = (
+        cv_skills
+        if cv_skills is not None
+        else get_cv_skills(cv, database_session)
+    )
+
+    results = match_cv_with_jobs(
+        cv.extracted_text,
+        skills,
+        [build_job_input(job) for job in jobs],
+    )
+
+    return [
+        save_match(cv.id, job.id, result, database_session)
+        for job, result in zip(jobs, results)
+    ]
+
+
+# Chấm một CV với đúng một tin tuyển dụng.
+def run_match(
+    cv: CV,
+    job: Job,
+    database_session: Session,
+    cv_skills: list[str] | None = None,
+) -> JobMatch:
+    return run_matches(cv, [job], database_session, cv_skills)[0]
+
+
+# Chấm một CV với tất cả tin đang tuyển.
+# Dùng khi ứng viên vừa tải CV lên và khi bấm làm mới danh sách gợi ý.
+def run_matches_for_open_jobs(
+    cv: CV,
+    database_session: Session,
+    cv_skills: list[str] | None = None,
+) -> list[JobMatch]:
+    jobs = get_open_jobs(database_session)
+
+    return run_matches(cv, jobs, database_session, cv_skills)
+
+
+# Các việc làm phù hợp nhất với một CV, kèm tên doanh nghiệp.
+# Chỉ lấy tin còn đang tuyển, phòng trường hợp tin bị tạm dừng sau khi
+# kết quả đã được lưu.
+def get_recommendations(
+    cv: CV,
+    database_session: Session,
+    limit: int = DEFAULT_RECOMMENDATION_LIMIT,
+) -> list[tuple[JobMatch, Job, str]]:
+    rows = database_session.execute(
+        select_open_jobs(
+            select(JobMatch, Job, EmployerProfile.company_name)
+            .join(Job, JobMatch.job_id == Job.id)
+        )
+        .where(JobMatch.cv_id == cv.id)
+        .order_by(JobMatch.overall_score.desc(), Job.id.desc())
+        .limit(limit)
+    ).all()
+
+    return [(match, job, company_name) for match, job, company_name in rows]
