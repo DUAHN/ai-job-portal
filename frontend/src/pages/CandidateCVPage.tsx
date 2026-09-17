@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import CVExtractionCard from '../components/CVExtractionCard'
 import FieldError from '../components/FieldError'
 import { useAuth } from '../auth/useAuth'
 import { ApiError, apiDownload, apiFetch, apiUpload } from '../lib/api'
@@ -11,7 +12,7 @@ import {
   getCVFileError,
   getCVStatusDisplay,
 } from '../lib/cvFile'
-import type { CandidateCV } from '../types'
+import type { CandidateCV, CVExtraction } from '../types'
 
 // Hiển thị ngày giờ theo định dạng Việt Nam.
 function formatDateTime(value: string): string {
@@ -32,6 +33,14 @@ function CandidateCVPage() {
   const [fileError, setFileError] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
+
+  // Chỉ theo dõi id của CV để không gọi lại API khi các trường khác đổi.
+  const cvId = cv?.id ?? null
+
+  const [extraction, setExtraction] = useState<CVExtraction | null>(null)
+  const [isExtractionLoading, setIsExtractionLoading] = useState(false)
+  const [isRerunning, setIsRerunning] = useState(false)
+  const [extractionError, setExtractionError] = useState('')
 
   useEffect(() => {
     let isCancelled = false
@@ -81,6 +90,83 @@ function CandidateCVPage() {
       isCancelled = true
     }
   }, [token])
+
+  // Mỗi khi CV thay đổi thì lấy lại kết quả trích xuất tương ứng.
+  useEffect(() => {
+    let isCancelled = false
+
+    async function loadExtraction() {
+      if (!token || !cvId) {
+        return
+      }
+
+      setIsExtractionLoading(true)
+      setExtractionError('')
+
+      try {
+        const data = await apiFetch<CVExtraction>(
+          '/candidate/cv/extraction',
+          { token },
+        )
+
+        if (!isCancelled) {
+          setExtraction(data)
+        }
+      } catch (error) {
+        if (isCancelled) {
+          return
+        }
+
+        setExtraction(null)
+
+        // 404 nghĩa là CV chưa được trích xuất, không phải lỗi.
+        if (!(error instanceof ApiError && error.status === 404)) {
+          setExtractionError(
+            error instanceof Error
+              ? error.message
+              : 'Không thể tải thông tin trích xuất.',
+          )
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsExtractionLoading(false)
+        }
+      }
+    }
+
+    void loadExtraction()
+
+    return () => {
+      isCancelled = true
+    }
+  }, [token, cvId])
+
+  // Yêu cầu backend trích xuất lại cho CV hiện tại.
+  async function handleRerunExtraction() {
+    if (!token || isRerunning) {
+      return
+    }
+
+    setIsRerunning(true)
+    setExtractionError('')
+
+    try {
+      const data = await apiFetch<CVExtraction>('/candidate/cv/extraction', {
+        method: 'POST',
+        token,
+      })
+
+      setExtraction(data)
+    } catch (error) {
+      setExtractionError(
+        error instanceof Error
+          ? error.message
+          : 'Không thể trích xuất lại thông tin.',
+      )
+    } finally {
+      setIsRerunning(false)
+    }
+  }
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null
@@ -185,6 +271,8 @@ function CandidateCVPage() {
       await apiFetch('/candidate/cv', { method: 'DELETE', token })
 
       setCV(null)
+      setExtraction(null)
+      setExtractionError('')
       setSuccessMessage('Đã xóa CV.')
       resetFileInput()
     } catch (error) {
@@ -336,6 +424,17 @@ function CandidateCVPage() {
           </div>
         )}
       </div>
+
+      {cv && (
+        <CVExtractionCard
+          extraction={extraction}
+          isLoading={isExtractionLoading}
+          isRerunning={isRerunning}
+          errorMessage={extractionError}
+          hasText={Boolean(cv.extracted_text)}
+          onRerun={handleRerunExtraction}
+        />
+      )}
     </section>
   )
 }

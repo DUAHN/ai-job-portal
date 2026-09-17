@@ -327,3 +327,12 @@ def test_result_types_are_json_friendly():
             "details",
         }
         assert all(isinstance(value, str) for value in entry.values())
+
+
+# Dòng chỉ ghi thời gian không bị lặp lại trong phần mô tả.
+def test_details_do_not_repeat_time_period():
+    result = extract_from_text(VIETNAMESE_CV)
+
+    assert "2021 - 2025" not in result["education"][0]["details"]
+    assert "GPA" in result["education"][0]["details"]
+    assert "06/2024" not in result["experience"][0]["details"]

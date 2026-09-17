@@ -368,6 +368,21 @@ def contains_keyword(text: str, keywords: tuple[str, ...]) -> bool:
     return any(keyword in normalized for keyword in keywords)
 
 
+# Dòng chỉ ghi mỗi khoảng thời gian thì không đưa vào phần mô tả nữa,
+# vì thời gian đã được tách ra thành trường riêng.
+def is_time_only_line(line: str) -> bool:
+    normalized = normalize_for_match(line)
+    without_time = DATE_RANGE_PATTERN.sub(" ", normalized)
+    without_time = SINGLE_YEAR_PATTERN.sub(" ", without_time)
+
+    return not re.search(r"[a-z0-9]", without_time)
+
+
+# Bỏ các dòng chỉ chứa thời gian khỏi danh sách dòng mô tả.
+def drop_time_only_lines(lines: list[str]) -> list[str]:
+    return [line for line in lines if not is_time_only_line(line)]
+
+
 # Ghép các dòng mô tả còn lại của một mục thành một chuỗi ngắn gọn.
 def join_details(lines: list[str]) -> str:
     details = " ".join(strip_bullet(line) for line in lines if line.strip())
@@ -441,7 +456,7 @@ def build_education_entry(block: list[str]) -> dict[str, str]:
         degree = remaining.pop(0)
 
     # Các dòng còn lại cùng phần thừa của dòng đầu là mô tả thêm.
-    details = join_details(remaining + lines[1:])
+    details = join_details(remaining + drop_time_only_lines(lines[1:]))
 
     if not any((institution, degree, details)):
         return {}
@@ -481,7 +496,7 @@ def build_experience_entry(block: list[str]) -> dict[str, str]:
     if not company and remaining:
         company = remaining.pop(0)
 
-    details = join_details(remaining + lines[1:])
+    details = join_details(remaining + drop_time_only_lines(lines[1:]))
 
     if not any((position, company, details)):
         return {}
