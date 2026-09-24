@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import CVClassificationCard from '../components/CVClassificationCard'
 import CVExtractionCard from '../components/CVExtractionCard'
 import FieldError from '../components/FieldError'
 import JobRecommendationCard from '../components/JobRecommendationCard'
@@ -15,7 +16,9 @@ import {
 } from '../lib/cvFile'
 import type {
   CandidateCV,
+  CVClassification,
   CVExtraction,
+  IndustryFilter,
   JobRecommendation,
   JobRecommendationList,
 } from '../types'
@@ -52,8 +55,18 @@ function CandidateCVPage() {
   const [isRerunning, setIsRerunning] = useState(false)
   const [extractionError, setExtractionError] = useState('')
 
+  const [classification, setClassification] =
+    useState<CVClassification | null>(null)
+  const [isClassificationLoading, setIsClassificationLoading] =
+    useState(false)
+  const [isReclassifying, setIsReclassifying] = useState(false)
+  const [classificationError, setClassificationError] = useState('')
+
   const [recommendations, setRecommendations] = useState<JobRecommendation[]>(
     [],
+  )
+  const [industryFilter, setIndustryFilter] = useState<IndustryFilter | null>(
+    null,
   )
   const [isRecommendationLoading, setIsRecommendationLoading] =
     useState(false)
@@ -160,6 +173,56 @@ function CandidateCVPage() {
     }
   }, [token, cvId, reloadKey])
 
+  // Mỗi khi CV thay đổi thì lấy lại nhóm ngành đã dự đoán.
+  useEffect(() => {
+    let isCancelled = false
+
+    async function loadClassification() {
+      if (!token || !cvId) {
+        return
+      }
+
+      setIsClassificationLoading(true)
+      setClassificationError('')
+
+      try {
+        const data = await apiFetch<CVClassification>(
+          '/candidate/cv/classification',
+          { token },
+        )
+
+        if (!isCancelled) {
+          setClassification(data)
+        }
+      } catch (error) {
+        if (isCancelled) {
+          return
+        }
+
+        setClassification(null)
+
+        // 404 nghĩa là CV chưa được phân loại, không phải lỗi.
+        if (!(error instanceof ApiError && error.status === 404)) {
+          setClassificationError(
+            error instanceof Error
+              ? error.message
+              : 'Không thể tải nhóm ngành của CV.',
+          )
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsClassificationLoading(false)
+        }
+      }
+    }
+
+    void loadClassification()
+
+    return () => {
+      isCancelled = true
+    }
+  }, [token, cvId, reloadKey])
+
   // Mỗi khi CV thay đổi thì lấy lại danh sách việc làm gợi ý.
   useEffect(() => {
     let isCancelled = false
@@ -181,6 +244,7 @@ function CandidateCVPage() {
 
         if (!isCancelled) {
           setRecommendations(data.items)
+          setIndustryFilter(data.industry_filter)
         }
       } catch (error) {
         if (isCancelled) {
@@ -188,6 +252,7 @@ function CandidateCVPage() {
         }
 
         setRecommendations([])
+        setIndustryFilter(null)
         setRecommendationError(
           error instanceof Error
             ? error.message
@@ -223,6 +288,7 @@ function CandidateCVPage() {
       )
 
       setRecommendations(data.items)
+      setIndustryFilter(data.industry_filter)
     } catch (error) {
       setRecommendationError(
         error instanceof Error
@@ -231,6 +297,33 @@ function CandidateCVPage() {
       )
     } finally {
       setIsRefreshingRecommendations(false)
+    }
+  }
+
+  // Yêu cầu backend phân loại lại nhóm ngành cho CV hiện tại.
+  async function handleReclassify() {
+    if (!token || isReclassifying) {
+      return
+    }
+
+    setIsReclassifying(true)
+    setClassificationError('')
+
+    try {
+      const data = await apiFetch<CVClassification>(
+        '/candidate/cv/classification',
+        { method: 'POST', token },
+      )
+
+      setClassification(data)
+    } catch (error) {
+      setClassificationError(
+        error instanceof Error
+          ? error.message
+          : 'Không thể phân loại nhóm ngành.',
+      )
+    } finally {
+      setIsReclassifying(false)
     }
   }
 
@@ -372,7 +465,10 @@ function CandidateCVPage() {
       setCV(null)
       setExtraction(null)
       setExtractionError('')
+      setClassification(null)
+      setClassificationError('')
       setRecommendations([])
+      setIndustryFilter(null)
       setRecommendationError('')
       setSuccessMessage('Đã xóa CV.')
       resetFileInput()
@@ -538,8 +634,20 @@ function CandidateCVPage() {
       )}
 
       {cv && (
+        <CVClassificationCard
+          classification={classification}
+          isLoading={isClassificationLoading}
+          isRerunning={isReclassifying}
+          errorMessage={classificationError}
+          hasText={Boolean(cv.extracted_text)}
+          onRerun={handleReclassify}
+        />
+      )}
+
+      {cv && (
         <JobRecommendationCard
           recommendations={recommendations}
+          industryFilter={industryFilter}
           isLoading={isRecommendationLoading}
           isRefreshing={isRefreshingRecommendations}
           errorMessage={recommendationError}

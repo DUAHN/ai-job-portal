@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app import industry_filter
 from app.matching import match_cv_with_jobs
 from app.models import (
     CV,
@@ -170,14 +171,25 @@ def run_match(
     return run_matches(cv, [job], database_session, cv_skills)[0]
 
 
-# Chấm một CV với tất cả tin đang tuyển.
+# Các tin đang tuyển sau khi lọc theo nhóm ngành của CV.
+# Kết quả kèm thông tin có lọc hay không để giao diện giải thích.
+def get_filtered_open_jobs(
+    cv: CV,
+    database_session: Session,
+) -> industry_filter.FilterResult:
+    jobs = get_open_jobs(database_session)
+
+    return industry_filter.filter_jobs_for_cv(cv, jobs, database_session)
+
+
+# Chấm một CV với các tin đang tuyển thuộc nhóm ngành phù hợp.
 # Dùng khi ứng viên vừa tải CV lên và khi bấm làm mới danh sách gợi ý.
 def run_matches_for_open_jobs(
     cv: CV,
     database_session: Session,
     cv_skills: list[str] | None = None,
 ) -> list[JobMatch]:
-    jobs = get_open_jobs(database_session)
+    jobs = get_filtered_open_jobs(cv, database_session).jobs
 
     return run_matches(cv, jobs, database_session, cv_skills)
 
@@ -185,17 +197,26 @@ def run_matches_for_open_jobs(
 # Các việc làm phù hợp nhất với một CV, kèm tên doanh nghiệp.
 # Chỉ lấy tin còn đang tuyển, phòng trường hợp tin bị tạm dừng sau khi
 # kết quả đã được lưu.
+#
+# allowed_job_ids giới hạn trong các tin đã qua bộ lọc nhóm ngành. None là
+# không lọc. Nhờ vậy kết quả cũ của tin khác ngành, ví dụ tin ứng viên từng
+# mở xem riêng, không lọt vào danh sách đề xuất.
 def get_recommendations(
     cv: CV,
     database_session: Session,
     limit: int = DEFAULT_RECOMMENDATION_LIMIT,
+    allowed_job_ids: set[int] | None = None,
 ) -> list[tuple[JobMatch, Job, str]]:
+    query = select_open_jobs(
+        select(JobMatch, Job, EmployerProfile.company_name)
+        .join(Job, JobMatch.job_id == Job.id)
+    ).where(JobMatch.cv_id == cv.id)
+
+    if allowed_job_ids is not None:
+        query = query.where(JobMatch.job_id.in_(allowed_job_ids))
+
     rows = database_session.execute(
-        select_open_jobs(
-            select(JobMatch, Job, EmployerProfile.company_name)
-            .join(Job, JobMatch.job_id == Job.id)
-        )
-        .where(JobMatch.cv_id == cv.id)
+        query
         .order_by(JobMatch.overall_score.desc(), Job.id.desc())
         .limit(limit)
     ).all()

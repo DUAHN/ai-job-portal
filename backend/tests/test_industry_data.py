@@ -1,0 +1,383 @@
+"""Kiểm thử phần chuẩn bị dữ liệu cho mô hình phân loại nhóm ngành.
+
+Mọi dữ liệu đều được tạo ngay trong test và ghi vào thư mục tạm của pytest.
+Không dùng CV thật, không đọc thư mục backend/data/.
+"""
+
+import csv
+
+import pytest
+
+from app.industry_labels import (
+    INDUSTRY_LABELS,
+    label_display_name,
+    normalize_label,
+)
+from app.industry_text import (
+    MAX_CLASSIFIER_TEXT_LENGTH,
+    clean_classifier_text,
+    count_words,
+)
+from ml import dataset
+from tests.helpers import build_pdf_bytes
+
+
+# Một đoạn CV giả đủ dài để vượt qua ngưỡng số từ tối thiểu.
+def fake_resume(topic: str, words: int = 40) -> str:
+    return " ".join(f"{topic}{index}" for index in range(words))
+
+
+# Ghi một file giống Resume.csv của Kaggle.
+def write_kaggle_file(path, rows: list[dict[str, str]]) -> None:
+    with path.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(
+            file,
+            fieldnames=["ID", "Resume_str", "Resume_html", "Category"],
+        )
+        writer.writeheader()
+
+        for row in rows:
+            writer.writerow({"Resume_html": "<p></p>", **row})
+
+
+# Tạo nhiều CV giả cho nhiều ngành, mỗi ngành cùng số lượng.
+def make_records(labels: list[str], per_label: int) -> list[dict[str, str]]:
+    return [
+        {
+            "id": f"{label}-{index}",
+            "label": label,
+            "text": fake_resume(f"{label.lower()}-{index}-"),
+        }
+        for label in labels
+        for index in range(per_label)
+    ]
+
+
+# ---- Nhãn ngành ----
+
+def test_there_are_twenty_four_labels_with_vietnamese_names():
+    assert len(INDUSTRY_LABELS) == 24
+    assert all(name.strip() for name in INDUSTRY_LABELS.values())
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("INFORMATION-TECHNOLOGY", "INFORMATION-TECHNOLOGY"),
+        ("information technology", "INFORMATION-TECHNOLOGY"),
+        ("  business_development ", "BUSINESS-DEVELOPMENT"),
+        ("hr", "HR"),
+        ("Astronaut", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_normalize_label(raw, expected):
+    assert normalize_label(raw) == expected
+
+
+def test_label_display_name():
+    assert label_display_name("ACCOUNTANT") == "Kế toán"
+    assert label_display_name("UNKNOWN") == "UNKNOWN"
+
+
+# ---- Làm sạch văn bản ----
+
+def test_clean_text_removes_personal_contacts():
+    text = (
+        "Nguyen Van A email nguyenvana@example.com "
+        "phone 0912 345 678 or +84 912.345.678 or (555) 123-4567 "
+        "site https://example.com/profile www.example.org "
+        "Accountant with 5 years experience"
+    )
+
+    cleaned = clean_classifier_text(text)
+
+    assert "@" not in cleaned
+    assert "0912" not in cleaned
+    assert "555" not in cleaned
+    assert "http" not in cleaned
+    assert "www" not in cleaned
+    assert "Accountant with 5 years experience" in cleaned
+
+
+def test_clean_text_keeps_year_ranges():
+    cleaned = clean_classifier_text("Ke toan vien 2018 - 2020, 2020-2023")
+
+    assert "2018 - 2020" in cleaned
+    assert "2020-2023" in cleaned
+
+
+def test_clean_text_collapses_whitespace_and_keeps_vietnamese():
+    cleaned = clean_classifier_text("  Kế   toán\n\n\ttổng hợp \x00 ")
+
+    assert cleaned == "Kế toán tổng hợp"
+
+
+def test_clean_text_handles_empty_and_long_input():
+    assert clean_classifier_text(None) == ""
+    assert clean_classifier_text("   ") == ""
+    assert len(clean_classifier_text("a " * 50_000)) == (
+        MAX_CLASSIFIER_TEXT_LENGTH
+    )
+
+
+def test_count_words():
+    assert count_words("") == 0
+    assert count_words("một hai ba") == 3
+
+
+# ---- Dữ liệu Kaggle ----
+
+def test_read_kaggle_rows(tmp_path):
+    path = tmp_path / "Resume.csv"
+    write_kaggle_file(path, [
+        {"ID": "1", "Resume_str": "text," * 5, "Category": "HR"},
+    ])
+
+    rows = dataset.read_kaggle_rows(path)
+
+    assert rows[0]["Category"] == "HR"
+    assert rows[0]["Resume_str"] == "text," * 5
+
+
+def test_read_kaggle_rows_rejects_wrong_columns(tmp_path):
+    path = tmp_path / "Resume.csv"
+    path.write_text("name,job\nA,B\n", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        dataset.read_kaggle_rows(path)
+
+
+def test_read_kaggle_rows_accepts_very_long_field(tmp_path):
+    path = tmp_path / "Resume.csv"
+    long_text = "x" * 300_000
+    write_kaggle_file(path, [
+        {"ID": "1", "Resume_str": long_text, "Category": "HR"},
+    ])
+
+    rows = dataset.read_kaggle_rows(path)
+
+    assert len(rows[0]["Resume_str"]) == 300_000
+
+
+def test_clean_kaggle_rows_drops_bad_rows():
+    rows = [
+        {"ID": "1", "Resume_str": fake_resume("hr"), "Category": "HR"},
+        {"ID": "2", "Resume_str": fake_resume("hr"), "Category": "HR"},
+        {"ID": "3", "Resume_str": "too short", "Category": "HR"},
+        {"ID": "4", "Resume_str": fake_resume("x"), "Category": "Astronaut"},
+        {"ID": "5", "Resume_str": fake_resume("chef"), "Category": "chef"},
+    ]
+
+    records, stats = dataset.clean_kaggle_rows(rows)
+
+    assert [record["id"] for record in records] == ["1", "5"]
+    assert records[1]["label"] == "CHEF"
+    assert stats == {
+        "total": 5,
+        "unknown_label": 1,
+        "too_short": 1,
+        "duplicate": 1,
+        "kept": 2,
+    }
+
+
+def test_clean_kaggle_rows_duplicate_ignores_case():
+    rows = [
+        {"ID": "1", "Resume_str": fake_resume("Sales"), "Category": "SALES"},
+        {"ID": "2", "Resume_str": fake_resume("SALES"), "Category": "SALES"},
+    ]
+
+    records, stats = dataset.clean_kaggle_rows(rows)
+
+    assert len(records) == 1
+    assert stats["duplicate"] == 1
+
+
+def test_clean_kaggle_rows_creates_id_when_missing():
+    rows = [{"ID": "", "Resume_str": fake_resume("hr"), "Category": "HR"}]
+
+    records, _ = dataset.clean_kaggle_rows(rows)
+
+    assert records[0]["id"] == "row-1"
+
+
+# ---- Chia tập ----
+
+def test_split_keeps_label_ratio_and_does_not_overlap():
+    records = make_records(["HR", "CHEF", "SALES"], per_label=10)
+
+    train, test = dataset.split_records(records, test_size=0.2, seed=1)
+
+    assert len(train) == 24
+    assert len(test) == 6
+    assert dataset.count_by_label(test) == {"CHEF": 2, "HR": 2, "SALES": 2}
+
+    train_ids = {record["id"] for record in train}
+    test_ids = {record["id"] for record in test}
+    assert not train_ids & test_ids
+
+
+def test_split_is_repeatable_with_same_seed():
+    records = make_records(["HR", "CHEF"], per_label=10)
+
+    first = dataset.split_records(records, seed=7)
+    second = dataset.split_records(records, seed=7)
+
+    assert first == second
+
+
+def test_split_rejects_label_with_single_record():
+    records = make_records(["HR"], per_label=5) + make_records(
+        ["CHEF"],
+        per_label=1,
+    )
+
+    with pytest.raises(ValueError, match="CHEF"):
+        dataset.split_records(records)
+
+
+def test_write_and_read_records(tmp_path):
+    records = make_records(["HR"], per_label=2)
+    records[0]["text"] = 'Có dấu, "ngoặc kép"\nvà xuống dòng'
+    path = tmp_path / "nested" / "train.csv"
+
+    dataset.write_records(path, records)
+
+    assert dataset.read_records(path) == records
+
+
+def test_missing_labels():
+    records = make_records(["HR", "CHEF"], per_label=1)
+
+    missing = dataset.missing_labels(records)
+
+    assert "HR" not in missing
+    assert "SALES" in missing
+    assert len(missing) == 22
+
+
+# ---- CV tiếng Việt ----
+
+def write_labels(path, lines: list[str]) -> None:
+    path.write_text("file,label\n" + "\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_build_vi_records_from_pdf_and_txt(tmp_path):
+    cv_dir = tmp_path / "cvs"
+    cv_dir.mkdir()
+    (cv_dir / "Nguyen Van A.pdf").write_bytes(
+        build_pdf_bytes("\n".join(["Ke toan tong hop bao cao thue"] * 8))
+    )
+    (cv_dir / "b.txt").write_text(
+        "Lập trình viên Python " * 10,
+        encoding="utf-8",
+    )
+    labels_file = tmp_path / "labels.csv"
+    write_labels(labels_file, [
+        "Nguyen Van A.pdf,accountant",
+        "b.txt,INFORMATION-TECHNOLOGY",
+    ])
+
+    records, problems = dataset.build_vi_records(cv_dir, labels_file)
+
+    assert problems == []
+    assert [record["id"] for record in records] == ["vi-001", "vi-002"]
+    assert records[0]["label"] == "ACCOUNTANT"
+    assert "Ke toan" in records[0]["text"]
+    # Tên file chứa họ tên không được lọt vào bản ghi.
+    assert all("Nguyen Van A" not in str(record) for record in records)
+
+
+def test_build_vi_records_reports_problems(tmp_path):
+    cv_dir = tmp_path / "cvs"
+    cv_dir.mkdir()
+    (cv_dir / "short.txt").write_text("quá ngắn", encoding="utf-8")
+    (cv_dir / "cv.docx").write_bytes(b"fake")
+    labels_file = tmp_path / "labels.csv"
+    write_labels(labels_file, [
+        "short.txt,HR",
+        "missing.pdf,HR",
+        "cv.docx,HR",
+        "x.pdf,Astronaut",
+        ",HR",
+    ])
+
+    records, problems = dataset.build_vi_records(cv_dir, labels_file)
+
+    assert records == []
+    assert len(problems) == 4
+    assert any("Astronaut" in problem for problem in problems)
+    assert any("missing.pdf" in problem for problem in problems)
+    assert any("cv.docx" in problem for problem in problems)
+    assert any("short.txt" in problem for problem in problems)
+
+
+def test_read_vi_labels_rejects_wrong_columns(tmp_path):
+    labels_file = tmp_path / "labels.csv"
+    labels_file.write_text("name,industry\na.pdf,HR\n", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        dataset.read_vi_labels(labels_file)
+
+
+# ---- Script chuẩn bị dữ liệu ----
+
+def point_dataset_to(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(dataset, "KAGGLE_FILE", tmp_path / "raw" / "Resume.csv")
+    monkeypatch.setattr(dataset, "TRAIN_FILE", tmp_path / "processed" / "train.csv")
+    monkeypatch.setattr(dataset, "TEST_FILE", tmp_path / "processed" / "test.csv")
+    monkeypatch.setattr(
+        dataset,
+        "SUMMARY_FILE",
+        tmp_path / "processed" / "dataset_summary.json",
+    )
+    monkeypatch.setattr(dataset, "VI_CV_DIR", tmp_path / "private" / "cvs")
+    monkeypatch.setattr(
+        dataset,
+        "VI_LABELS_FILE",
+        tmp_path / "private" / "labels.csv",
+    )
+    monkeypatch.setattr(
+        dataset,
+        "VI_TEST_FILE",
+        tmp_path / "private" / "vi_test.csv",
+    )
+
+
+def test_prepare_script_without_kaggle_file(tmp_path, monkeypatch, capsys):
+    from ml import prepare_data
+
+    point_dataset_to(tmp_path, monkeypatch)
+
+    assert prepare_data.main() == 1
+    assert "Resume.csv" in capsys.readouterr().out
+
+
+def test_prepare_script_writes_all_outputs(tmp_path, monkeypatch):
+    import json
+
+    from ml import prepare_data
+
+    point_dataset_to(tmp_path, monkeypatch)
+    dataset.KAGGLE_FILE.parent.mkdir(parents=True)
+    write_kaggle_file(dataset.KAGGLE_FILE, [
+        {
+            "ID": record["id"],
+            "Resume_str": record["text"],
+            "Category": record["label"],
+        }
+        for record in make_records(["HR", "CHEF"], per_label=5)
+    ])
+
+    assert prepare_data.main() == 0
+
+    assert len(dataset.read_records(dataset.TRAIN_FILE)) == 8
+    assert len(dataset.read_records(dataset.TEST_FILE)) == 2
+
+    summary = json.loads(dataset.SUMMARY_FILE.read_text(encoding="utf-8"))
+    assert summary["cleaning"]["kept"] == 10
+    assert summary["test"]["by_label"] == {"CHEF": 1, "HR": 1}
+    assert summary["vietnamese_test"]["count"] == 0
+    assert not dataset.VI_TEST_FILE.exists()

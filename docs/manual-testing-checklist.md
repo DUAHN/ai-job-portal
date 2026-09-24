@@ -125,6 +125,16 @@ backend, xóa `backend/job_portal.db`, khởi động lại backend.
 - [ ] Xóa CV: khung trích xuất biến mất
 - [ ] Nhà tuyển dụng gọi thẳng `/candidate/cv/extraction` trên Swagger: nhận `403`
 
+## 11b. Nhóm ngành của CV
+
+- [ ] Tải lên PDF có chữ: khung "Nhóm ngành của CV" hiện tên ngành tiếng Việt, độ tin cậy và ba thanh xác suất
+- [ ] Tải lên CV ngành khác (ví dụ CV kế toán sau CV lập trình): nhóm ngành đổi theo
+- [ ] Bấm Phân loại lại: thời điểm phân loại đổi, kết quả giữ nguyên
+- [ ] Tải lên PDF dạng ảnh: khung báo chưa đọc được chữ, nút Phân loại lại bị mờ
+- [ ] Xóa CV: khung nhóm ngành biến mất
+- [ ] Đổi tên tạm file `backend/models/industry_classifier.joblib` rồi khởi động lại backend: tải CV vẫn thành công, khung báo chưa được phân loại, bấm Phân loại lại hiện lỗi mô hình chưa sẵn sàng. Đổi tên lại như cũ sau khi thử
+- [ ] Nhà tuyển dụng gọi thẳng `/candidate/cv/classification` trên Swagger: nhận `403`
+
 ## 12. Điểm phù hợp và việc làm được đề xuất
 
 - [ ] Đăng một tin đúng ngành với CV và một tin trái ngành hẳn
@@ -144,6 +154,18 @@ backend, xóa `backend/job_portal.db`, khởi động lại backend.
 - [ ] Đăng xuất rồi mở lại trang chi tiết việc làm: khối điểm phù hợp không hiện
 - [ ] Đăng nhập bằng nhà tuyển dụng mở trang chi tiết việc làm: khối điểm phù hợp không hiện
 - [ ] Nhà tuyển dụng gọi thẳng `/candidate/job-recommendations` trên Swagger: nhận `403`
+
+## 12b. Lọc việc làm theo nhóm ngành
+
+Chuẩn bị: một nhà tuyển dụng đăng ít nhất 3 tin công nghệ thông tin và 2 tin
+ngành khác (ví dụ đầu bếp, kế toán), mỗi tin có mô tả vài câu.
+
+- [ ] Tải CV lập trình viên: khối gợi ý hiện dòng "Đang ưu tiên tin thuộc nhóm ngành ..." kèm số tin còn lại trên tổng số tin
+- [ ] Danh sách gợi ý chỉ gồm tin thuộc ngành trong dòng giải thích
+- [ ] Mở trực tiếp một tin đầu bếp: vẫn xem được điểm phù hợp; quay lại trang CV, tin đó không lọt vào danh sách gợi ý
+- [ ] Sửa một tin đầu bếp thành nội dung lập trình, bấm Làm mới gợi ý: tin đó xuất hiện trong danh sách
+- [ ] Tạm dừng bớt tin công nghệ thông tin cho tới khi còn dưới 3 tin, bấm Làm mới gợi ý: dòng giải thích báo đang hiện tin của mọi ngành
+- [ ] Tải CV ngành khác: dòng giải thích và danh sách gợi ý đổi theo
 
 ## 13. Giao diện
 

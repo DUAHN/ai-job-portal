@@ -9,6 +9,10 @@ os.environ.setdefault(
 # Kiểm thử không tải mô hình ngôn ngữ: chạy bằng cách tính dự phòng cho nhanh.
 os.environ.setdefault("MATCH_USE_EMBEDDING_MODEL", "0")
 
+# Kiểm thử không nạp file mô hình phân loại ngành thật. Test nào cần thì tự
+# tạo một mô hình nhỏ trong thư mục tạm.
+os.environ.setdefault("INDUSTRY_CLASSIFIER_ENABLED", "0")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -70,3 +74,14 @@ def cv_upload_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "CV_UPLOAD_DIR", directory)
 
     return directory
+
+
+# Mô hình phân loại ngành được nạp một lần rồi giữ lại, nên phải xóa bộ nhớ
+# đệm giữa các test để test này không dùng nhầm mô hình giả của test khác.
+@pytest.fixture(autouse=True)
+def reset_industry_classifier():
+    from app import industry_classifier
+
+    industry_classifier.reset_classifier_cache()
+    yield
+    industry_classifier.reset_classifier_cache()

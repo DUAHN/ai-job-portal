@@ -145,6 +145,8 @@ tuyển. `GET /job-options` trả về toàn bộ danh sách cố định để 
 | `DELETE` | `/candidate/cv` | Ứng viên, chỉ CV của mình |
 | `GET` | `/candidate/cv/extraction` | Ứng viên, chỉ CV của mình. Kết quả trích xuất mới nhất |
 | `POST` | `/candidate/cv/extraction` | Ứng viên, chỉ CV của mình. Trích xuất lại, đè kết quả cũ |
+| `GET` | `/candidate/cv/classification` | Ứng viên, chỉ CV của mình. Nhóm ngành đã dự đoán |
+| `POST` | `/candidate/cv/classification` | Ứng viên, chỉ CV của mình. Phân loại lại; `422` nếu CV quá ít chữ, `503` nếu mô hình chưa sẵn sàng |
 
 ### So khớp và đề xuất việc làm
 
@@ -153,7 +155,7 @@ tuyển. `GET /job-options` trả về toàn bộ danh sách cố định để 
 | `GET` | `/candidate/jobs/{job_id}/match` | Ứng viên, chỉ CV của mình. Có kết quả lưu thì trả về ngay |
 | `POST` | `/candidate/jobs/{job_id}/match` | Ứng viên, chỉ CV của mình. Chấm lại, đè kết quả cũ |
 | `GET` | `/candidate/job-recommendations` | Ứng viên, chỉ CV của mình. Danh sách việc làm phù hợp |
-| `POST` | `/candidate/job-recommendations` | Ứng viên, chỉ CV của mình. Chấm lại toàn bộ tin đang tuyển |
+| `POST` | `/candidate/job-recommendations` | Ứng viên, chỉ CV của mình. Chấm lại các tin đang tuyển sau khi lọc theo nhóm ngành |
 
 Tham số `limit` của hai API đề xuất: mặc định `10`, tối đa `50`, giá trị ngoài
 khoảng cho phép bị từ chối với mã `422`.
@@ -258,6 +260,25 @@ Tải lên CV mới hoặc xóa CV thì bản ghi trích xuất cũ bị xóa th
 
 Cách làm và giới hạn của phương pháp hiện tại xem `docs/cv-extraction.md`.
 
+## 7b. Phân loại nhóm ngành của CV
+
+Mô hình tự huấn luyện đoán CV thuộc ngành nào trong 24 ngành và lưu vào bảng
+`cv_classifications`. Mỗi CV giữ đúng một bản ghi, cột `cv_id` là duy nhất.
+
+| Cột | Nội dung |
+|---|---|
+| `label` | Mã ngành, ví dụ `INFORMATION-TECHNOLOGY`; tên tiếng Việt do API trả thêm ở trường `label_name` |
+| `confidence` | Xác suất của ngành được chọn, từ 0 đến 1 |
+| `top_labels` | Ba ngành có xác suất cao nhất, mỗi mục gồm `label` và `confidence` |
+| `model_name` | Tên mô hình, ví dụ `embedding-logreg-v1` |
+
+Phân loại chạy ngay khi tải CV lên, sau bước trích xuất. Bước này không làm hỏng
+việc tải CV: chưa có file mô hình, mô hình lỗi hoặc CV dưới 20 từ thì chỉ đơn
+giản là chưa có bản ghi phân loại. Tải CV mới hoặc xóa CV thì bản ghi cũ bị xóa
+theo; trích xuất lại không ảnh hưởng vì văn bản CV không đổi.
+
+Cách huấn luyện và kết quả đánh giá xem `docs/industry-classification.md`.
+
 ## 8. So khớp ngữ nghĩa và đề xuất việc làm
 
 Hệ thống chấm mức độ phù hợp giữa CV của ứng viên và tin tuyển dụng, lưu vào bảng
@@ -283,6 +304,18 @@ dừng trả về `404`.
 
 Tải CV mới, xóa CV hoặc trích xuất lại đều xóa kết quả cũ, vì điểm gắn với nội
 dung CV tại thời điểm chấm.
+
+Trước khi chấm, danh sách tin được lọc theo nhóm ngành của CV nếu mô hình đủ tự
+tin. Nhóm ngành của tin lưu ở bảng `job_classifications` (cùng cấu trúc với
+`cv_classifications`, thay `cv_id` bằng `job_id`) và bị xóa khi nhà tuyển dụng
+sửa tin. Danh sách đề xuất trả thêm trường `industry_filter`:
+
+| Trường | Nội dung |
+|---|---|
+| `applied` | `true` nếu danh sách chỉ gồm tin thuộc nhóm ngành phù hợp |
+| `reason` | `applied`, `no_classification`, `low_confidence`, `model_unavailable` hoặc `too_few_jobs` |
+| `labels` | Các ngành cao nhất của CV dùng để lọc, gồm `label` và `label_name` |
+| `total_jobs`, `kept_jobs` | Số tin đang tuyển được xét và số tin còn lại sau khi lọc |
 
 Cách tính, mô hình đang dùng và giới hạn xem `docs/semantic-matching.md`.
 

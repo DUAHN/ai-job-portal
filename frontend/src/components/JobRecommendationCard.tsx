@@ -5,13 +5,14 @@ import {
   getScoreDisplay,
   getScoreWidth,
 } from '../lib/matchScore'
-import type { JobRecommendation } from '../types'
+import type { IndustryFilter, JobRecommendation } from '../types'
 
 // Số kỹ năng hiển thị tối đa cho mỗi việc làm gợi ý, tránh thẻ quá dài.
 const MAX_VISIBLE_SKILLS = 6
 
 type Props = {
   recommendations: JobRecommendation[]
+  industryFilter: IndustryFilter | null
   isLoading: boolean
   isRefreshing: boolean
   errorMessage: string
@@ -57,9 +58,34 @@ function SkillLine({
   )
 }
 
+// Câu giải thích danh sách đang lọc theo nhóm ngành hay đang hiện mọi ngành.
+// Trả về chuỗi rỗng khi CV chưa có nhóm ngành, không cần giải thích.
+function getFilterNote(industryFilter: IndustryFilter | null): string {
+  if (!industryFilter) {
+    return ''
+  }
+
+  const names = industryFilter.labels.map((item) => item.label_name).join(', ')
+
+  if (industryFilter.applied) {
+    return `Đang ưu tiên tin thuộc nhóm ngành: ${names} (${industryFilter.kept_jobs}/${industryFilter.total_jobs} tin đang tuyển).`
+  }
+
+  if (industryFilter.reason === 'low_confidence') {
+    return 'Đang hiện tin của mọi ngành vì hệ thống chưa chắc chắn về nhóm ngành của CV.'
+  }
+
+  if (industryFilter.reason === 'too_few_jobs') {
+    return `Đang hiện tin của mọi ngành vì có quá ít tin thuộc nhóm ngành ${names}.`
+  }
+
+  return ''
+}
+
 // Khối "Việc làm phù hợp với CV của bạn" trên trang CV của ứng viên.
 function JobRecommendationCard({
   recommendations,
+  industryFilter,
   isLoading,
   isRefreshing,
   errorMessage,
@@ -87,6 +113,12 @@ function JobRecommendationCard({
           {isRefreshing ? 'Đang chấm lại...' : 'Làm mới gợi ý'}
         </button>
       </div>
+
+      {!isLoading && getFilterNote(industryFilter) && (
+        <p className="mt-4 rounded-lg bg-indigo-50 p-3 text-sm text-indigo-800">
+          {getFilterNote(industryFilter)}
+        </p>
+      )}
 
       {errorMessage && (
         <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">

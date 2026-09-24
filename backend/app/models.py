@@ -214,6 +214,71 @@ class CVExtraction(Base):
         nullable=False,
     )
 
+# Nhóm ngành của CV do mô hình phân loại tự huấn luyện dự đoán.
+class CVClassification(Base):
+    __tablename__ = "cv_classifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    # Mỗi CV giữ một kết quả phân loại mới nhất.
+    cv_id: Mapped[int] = mapped_column(
+        ForeignKey("cvs.id"),
+        unique=True,
+        nullable=False,
+    )
+
+    # Mã ngành, ví dụ INFORMATION-TECHNOLOGY, xem app/industry_labels.py.
+    label: Mapped[str] = mapped_column(String(50), nullable=False)
+
+    # Xác suất của ngành được chọn, từ 0 đến 1.
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+
+    # Các ngành có xác suất cao nhất, mỗi mục gồm label và confidence.
+    top_labels: Mapped[list[dict[str, object]]] = mapped_column(
+        JSON,
+        default=list,
+        nullable=False,
+    )
+
+    model_name: Mapped[str | None] = mapped_column(String(150))
+
+    classified_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+# Nhóm ngành của tin tuyển dụng, dự đoán bằng cùng mô hình với CV.
+# Dùng để lọc trước tin tuyển dụng khi đề xuất việc làm.
+class JobClassification(Base):
+    __tablename__ = "job_classifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    # Mỗi tin giữ một kết quả phân loại mới nhất.
+    job_id: Mapped[int] = mapped_column(
+        ForeignKey("jobs.id"),
+        unique=True,
+        nullable=False,
+    )
+
+    label: Mapped[str] = mapped_column(String(50), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+
+    top_labels: Mapped[list[dict[str, object]]] = mapped_column(
+        JSON,
+        default=list,
+        nullable=False,
+    )
+
+    model_name: Mapped[str | None] = mapped_column(String(150))
+
+    classified_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
 # Kết quả đánh giá mức độ phù hợp giữa một CV và một công việc.
 class JobMatch(Base):
     __tablename__ = "job_matches"

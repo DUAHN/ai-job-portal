@@ -1,0 +1,69 @@
+# Dữ liệu cho mô hình phân loại nhóm ngành
+
+Toàn bộ thư mục này được `.gitignore` bỏ qua, trừ file này và file mẫu
+`labels.example.csv`. Không commit CV thật hay dữ liệu cá nhân.
+
+```
+backend/data/
+├── raw/
+│   └── Resume.csv            tải từ Kaggle
+├── processed/                do script tạo ra
+│   ├── train.csv
+│   ├── test.csv
+│   └── dataset_summary.json
+└── private/                  CV tiếng Việt tự thu, chỉ giữ ở máy
+    ├── cvs/                  file .pdf hoặc .txt
+    ├── labels.csv            nhãn ngành của từng file
+    └── vi_test.csv           do script tạo ra
+```
+
+## 1. Bộ dữ liệu Kaggle
+
+1. Đăng nhập Kaggle, mở bộ **Resume Dataset** (tác giả snehaanbhawal):
+   https://www.kaggle.com/datasets/snehaanbhawal/resume-dataset
+2. Bấm **Download**, giải nén.
+3. Chép file `Resume.csv` vào `backend/data/raw/`. Thư mục `data/` chứa PDF
+   trong file nén không cần dùng.
+
+## 2. CV tiếng Việt (không bắt buộc)
+
+1. Đặt 30–50 CV vào `backend/data/private/cvs/`.
+2. Chép `labels.example.csv` thành `backend/data/private/labels.csv`, mỗi dòng
+   ghi tên file và một nhãn trong 24 ngành bên dưới.
+
+## 3. Chạy script
+
+Từ thư mục `backend`:
+
+```powershell
+.venv\Scripts\python.exe -m ml.prepare_data
+```
+
+## 24 nhãn ngành
+
+| Nhãn | Tên tiếng Việt |
+|---|---|
+| ACCOUNTANT | Kế toán |
+| ADVOCATE | Luật |
+| AGRICULTURE | Nông nghiệp |
+| APPAREL | May mặc, thời trang |
+| ARTS | Nghệ thuật |
+| AUTOMOBILE | Ô tô |
+| AVIATION | Hàng không |
+| BANKING | Ngân hàng |
+| BPO | Dịch vụ thuê ngoài (BPO) |
+| BUSINESS-DEVELOPMENT | Phát triển kinh doanh |
+| CHEF | Đầu bếp, ẩm thực |
+| CONSTRUCTION | Xây dựng |
+| CONSULTANT | Tư vấn |
+| DESIGNER | Thiết kế |
+| DIGITAL-MEDIA | Truyền thông số |
+| ENGINEERING | Kỹ thuật |
+| FINANCE | Tài chính |
+| FITNESS | Thể hình, thể thao |
+| HEALTHCARE | Y tế, chăm sóc sức khỏe |
+| HR | Nhân sự |
+| INFORMATION-TECHNOLOGY | Công nghệ thông tin |
+| PUBLIC-RELATIONS | Quan hệ công chúng |
+| SALES | Bán hàng |
+| TEACHER | Giáo dục |

@@ -128,12 +128,15 @@ Các bảng đã được thiết kế:
 - `jobs`: thông tin việc làm.
 - `cvs`: file CV, văn bản đã đọc và trạng thái xử lý.
 - `cv_extractions`: kỹ năng, học vấn và kinh nghiệm được trích xuất.
+- `cv_classifications`: nhóm ngành của CV do mô hình phân loại dự đoán.
+- `job_classifications`: nhóm ngành của tin tuyển dụng, dùng để lọc trước khi chấm điểm.
 - `job_matches`: điểm phù hợp, kỹ năng khớp, kỹ năng thiếu và lời giải thích.
 
 - `job_applications`: đơn ứng tuyển của ứng viên và trạng thái xét duyệt.
 
 Bảng `cvs` đã được sử dụng từ giai đoạn CV, bảng `cv_extractions` từ giai đoạn
-trích xuất thông tin, bảng `job_matches` từ giai đoạn so khớp ngữ nghĩa. Toàn bộ
+trích xuất thông tin, bảng `job_matches` từ giai đoạn so khớp ngữ nghĩa, hai bảng
+`cv_classifications` và `job_classifications` từ giai đoạn phân loại nhóm ngành. Toàn bộ
 bảng trong mô hình dữ liệu hiện đều đã được sử dụng.
 
 ## 9. Phạm vi hiện tại
@@ -161,9 +164,11 @@ và điểm tổng hợp, ghi vào bảng `job_matches` kèm tên cách tính. �
 điểm phù hợp của từng tin và danh sách việc làm được đề xuất theo CV hiện tại.
 Chi tiết xem `docs/semantic-matching.md`.
 
-Giai đoạn tiếp theo là mô hình phân loại nhóm ngành của CV, huấn luyện trên dữ
-liệu công khai và dùng để lọc trước khi chấm điểm. Sau đó mới tới LLM sinh lời
-giải thích cho cột `explanation`.
+Phần phân loại nhóm ngành đã hoàn thiện: mô hình tự huấn luyện trên bộ Resume
+Dataset công khai (Sentence Transformers làm đầu vào, Logistic Regression hoặc
+SVM làm bộ phân loại), dự đoán nhóm ngành khi tải CV lên, lưu vào bảng
+`cv_classifications` và dùng để lọc trước tin tuyển dụng khi đề xuất việc làm. Chi tiết xem `docs/industry-classification.md`. Sau đó mới
+tới LLM sinh lời giải thích cho cột `explanation`.
 
 Chưa thực hiện:
 

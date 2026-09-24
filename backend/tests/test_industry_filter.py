@@ -1,0 +1,410 @@
+"""Kiểm thử việc lọc tin tuyển dụng theo nhóm ngành trước khi chấm điểm.
+
+Dùng mô hình giả trong tests/industry_fakes.py với ba ngành: ACCOUNTANT,
+CHEF, INFORMATION-TECHNOLOGY. CV và tin tuyển dụng đều là văn bản giả.
+"""
+
+import pytest
+from sqlalchemy import select
+
+from app import config, industry_classifier
+from app.models import CVClassification, JobClassification, JobMatch
+from tests.helpers import (
+    build_pdf_bytes,
+    create_candidate,
+    create_employer,
+    create_job,
+)
+from tests.industry_fakes import enable_fake_classifier, fake_cv_text
+
+
+IT = "INFORMATION-TECHNOLOGY"
+
+
+def upload_cv(client, headers, label: str = IT):
+    response = client.post(
+        "/candidate/cv",
+        files={
+            "file": (
+                "cv.pdf",
+                build_pdf_bytes(fake_cv_text(label, words=48, seed=100)),
+                "application/pdf",
+            )
+        },
+        headers=headers,
+    )
+
+    assert response.status_code == 201, response.text
+
+    return response.json()["id"]
+
+
+# Tạo một tin tuyển dụng có nội dung thuộc một ngành giả.
+def create_job_of(client, headers, label: str, seed: int, title: str = "") -> int:
+    return create_job(
+        client,
+        headers,
+        title=title or f"Tin {label} {seed}",
+        description=fake_cv_text(label, words=40, seed=seed),
+        requirements="Yeu cau ung vien",
+    )
+
+
+def read_recommendations(client, headers):
+    response = client.get("/candidate/job-recommendations", headers=headers)
+
+    assert response.status_code == 200, response.text
+
+    return response.json()
+
+
+def count_rows(session_factory, model) -> int:
+    with session_factory() as database_session:
+        return len(list(database_session.scalars(select(model))))
+
+
+@pytest.fixture()
+def fake_classifier(tmp_path, monkeypatch):
+    enable_fake_classifier(tmp_path, monkeypatch)
+    # Mô hình giả chỉ có ba ngành nên top-2 gần như luôn trùng nhau. Các test
+    # về API so theo 1 ngành cho dễ kiểm tra; quy tắc top-2 có test riêng.
+    monkeypatch.setattr(config, "INDUSTRY_FILTER_TOP_LABELS", 1)
+    monkeypatch.setattr(config, "INDUSTRY_FILTER_MIN_JOBS", 1)
+
+
+@pytest.fixture()
+def employer(client):
+    return create_employer(client, "ntd@example.com")
+
+
+# ---- Không lọc ----
+
+def test_without_model_all_jobs_are_recommended(client, employer):
+    create_job_of(client, employer, IT, 1)
+    create_job_of(client, employer, "CHEF", 2)
+    headers = create_candidate(client, "uv@example.com")
+    upload_cv(client, headers)
+
+    body = read_recommendations(client, headers)
+
+    assert body["total"] == 2
+    assert body["industry_filter"]["applied"] is False
+    assert body["industry_filter"]["reason"] == "no_classification"
+    assert body["industry_filter"]["kept_jobs"] == 2
+
+
+def test_low_confidence_does_not_filter(
+    client,
+    employer,
+    fake_classifier,
+    monkeypatch,
+):
+    monkeypatch.setattr(config, "INDUSTRY_FILTER_MIN_CONFIDENCE", 0.999)
+    create_job_of(client, employer, IT, 1)
+    create_job_of(client, employer, "CHEF", 2)
+    headers = create_candidate(client, "uv@example.com")
+    upload_cv(client, headers)
+
+    body = read_recommendations(client, headers)
+
+    assert body["total"] == 2
+    assert body["industry_filter"]["reason"] == "low_confidence"
+    assert body["industry_filter"]["labels"][0]["label"] == IT
+
+
+def test_too_few_jobs_after_filter_does_not_filter(
+    client,
+    employer,
+    fake_classifier,
+    monkeypatch,
+):
+    monkeypatch.setattr(config, "INDUSTRY_FILTER_MIN_JOBS", 3)
+    create_job_of(client, employer, IT, 1)
+    create_job_of(client, employer, "CHEF", 2)
+    create_job_of(client, employer, "ACCOUNTANT", 3)
+    headers = create_candidate(client, "uv@example.com")
+    upload_cv(client, headers)
+
+    body = read_recommendations(client, headers)
+
+    assert body["total"] == 3
+    assert body["industry_filter"]["applied"] is False
+    assert body["industry_filter"]["reason"] == "too_few_jobs"
+
+
+# ---- Có lọc ----
+
+def test_only_matching_industry_is_scored_and_recommended(
+    client,
+    session_factory,
+    employer,
+    fake_classifier,
+):
+    it_jobs = {
+        create_job_of(client, employer, IT, 1),
+        create_job_of(client, employer, IT, 2),
+    }
+    create_job_of(client, employer, "CHEF", 3)
+    create_job_of(client, employer, "ACCOUNTANT", 4)
+    headers = create_candidate(client, "uv@example.com")
+    upload_cv(client, headers)
+
+    body = read_recommendations(client, headers)
+
+    assert {item["job_id"] for item in body["items"]} == it_jobs
+    assert body["industry_filter"] == {
+        "applied": True,
+        "reason": "applied",
+        "labels": [{"label": IT, "label_name": "Công nghệ thông tin"}],
+        "total_jobs": 4,
+        "kept_jobs": 2,
+    }
+    # Tin khác ngành không bị chấm điểm, đỡ tốn thời gian.
+    assert count_rows(session_factory, JobMatch) == 2
+    # Mọi tin đều được phân loại và lưu lại.
+    assert count_rows(session_factory, JobClassification) == 4
+
+
+def test_job_with_too_little_text_is_kept(client, employer, fake_classifier):
+    create_job_of(client, employer, IT, 1)
+    short_job = create_job(
+        client,
+        employer,
+        title="Tin ngan",
+        description="Mo ta ngan",
+        requirements="Yeu cau",
+    )
+    create_job_of(client, employer, "CHEF", 2)
+    headers = create_candidate(client, "uv@example.com")
+    upload_cv(client, headers)
+
+    body = read_recommendations(client, headers)
+    job_ids = {item["job_id"] for item in body["items"]}
+
+    assert short_job in job_ids
+    assert body["industry_filter"]["kept_jobs"] == 2
+
+
+def test_refresh_keeps_filter(client, employer, fake_classifier):
+    it_job = create_job_of(client, employer, IT, 1)
+    create_job_of(client, employer, "CHEF", 2)
+    headers = create_candidate(client, "uv@example.com")
+    upload_cv(client, headers)
+
+    response = client.post("/candidate/job-recommendations", headers=headers)
+
+    assert response.status_code == 200
+    assert [item["job_id"] for item in response.json()["items"]] == [it_job]
+
+
+# Tin khác ngành ứng viên tự mở xem vẫn có điểm, nhưng không lọt vào đề xuất.
+def test_viewed_other_industry_job_stays_out_of_recommendations(
+    client,
+    employer,
+    fake_classifier,
+):
+    it_job = create_job_of(client, employer, IT, 1)
+    chef_job = create_job_of(client, employer, "CHEF", 2)
+    headers = create_candidate(client, "uv@example.com")
+    upload_cv(client, headers)
+
+    match_response = client.get(
+        f"/candidate/jobs/{chef_job}/match",
+        headers=headers,
+    )
+    body = read_recommendations(client, headers)
+
+    assert match_response.status_code == 200
+    assert [item["job_id"] for item in body["items"]] == [it_job]
+
+
+def test_new_cv_of_other_industry_changes_recommendations(
+    client,
+    employer,
+    fake_classifier,
+):
+    create_job_of(client, employer, IT, 1)
+    chef_job = create_job_of(client, employer, "CHEF", 2)
+    headers = create_candidate(client, "uv@example.com")
+    upload_cv(client, headers)
+    upload_cv(client, headers, label="CHEF")
+
+    body = read_recommendations(client, headers)
+
+    assert [item["job_id"] for item in body["items"]] == [chef_job]
+
+
+# ---- Nhóm ngành của tin ----
+
+def test_job_classifications_are_reused(
+    client,
+    employer,
+    fake_classifier,
+    monkeypatch,
+):
+    create_job_of(client, employer, IT, 1)
+    create_job_of(client, employer, "CHEF", 2)
+    headers = create_candidate(client, "uv@example.com")
+    upload_cv(client, headers)
+
+    calls: list[int] = []
+    original = industry_classifier.classify_texts
+
+    def spy(texts):
+        calls.append(len(texts))
+        return original(texts)
+
+    monkeypatch.setattr(industry_classifier, "classify_texts", spy)
+    read_recommendations(client, headers)
+    read_recommendations(client, headers)
+
+    assert calls == []
+
+
+def test_editing_job_reclassifies_it(
+    client,
+    session_factory,
+    employer,
+    fake_classifier,
+):
+    it_job = create_job_of(client, employer, IT, 1)
+    chef_job = create_job_of(client, employer, "CHEF", 2)
+    headers = create_candidate(client, "uv@example.com")
+    upload_cv(client, headers)
+
+    response = client.put(
+        f"/employer/jobs/{chef_job}",
+        json={
+            "title": "Lap trinh vien",
+            "description": fake_cv_text(IT, words=40, seed=9),
+            "requirements": "Yeu cau ung vien",
+            "location": None,
+            "employment_type": None,
+            "is_active": True,
+        },
+        headers=employer,
+    )
+    assert response.status_code == 200, response.text
+
+    client.post("/candidate/job-recommendations", headers=headers)
+    body = read_recommendations(client, headers)
+
+    assert {item["job_id"] for item in body["items"]} == {it_job, chef_job}
+
+    with session_factory() as database_session:
+        saved = database_session.scalar(
+            select(JobClassification).where(
+                JobClassification.job_id == chef_job
+            )
+        )
+        assert saved.label == IT
+
+
+def test_job_classified_by_old_model_is_reclassified(
+    client,
+    session_factory,
+    employer,
+    fake_classifier,
+):
+    job_id = create_job_of(client, employer, IT, 1)
+    headers = create_candidate(client, "uv@example.com")
+    upload_cv(client, headers)
+
+    with session_factory() as database_session:
+        saved = database_session.scalar(select(JobClassification))
+        saved.model_name = "old-model-v0"
+        database_session.commit()
+
+    read_recommendations(client, headers)
+
+    with session_factory() as database_session:
+        saved = database_session.scalar(
+            select(JobClassification).where(JobClassification.job_id == job_id)
+        )
+        assert saved.model_name == "embedding-logreg-v1"
+        assert count_rows(session_factory, JobClassification) == 1
+
+
+# CV đã có nhóm ngành nhưng mô hình không còn dùng được thì không lọc.
+def test_model_unavailable_does_not_filter(
+    client,
+    session_factory,
+    employer,
+    fake_classifier,
+    monkeypatch,
+):
+    create_job_of(client, employer, IT, 1)
+    create_job_of(client, employer, "CHEF", 2)
+    headers = create_candidate(client, "uv@example.com")
+    upload_cv(client, headers)
+    assert count_rows(session_factory, CVClassification) == 1
+
+    monkeypatch.setattr(config, "INDUSTRY_CLASSIFIER_ENABLED", False)
+    industry_classifier.reset_classifier_cache()
+
+    # Làm mới gợi ý để chấm lại toàn bộ tin khi không còn lọc.
+    body = client.post(
+        "/candidate/job-recommendations",
+        headers=headers,
+    ).json()
+
+    assert body["industry_filter"]["reason"] == "model_unavailable"
+    assert body["total"] == 2
+
+
+# ---- Quy tắc top-2 ----
+
+def test_top_two_labels_overlap_is_enough(
+    client,
+    session_factory,
+    employer,
+    fake_classifier,
+    monkeypatch,
+):
+    monkeypatch.setattr(config, "INDUSTRY_FILTER_TOP_LABELS", 2)
+    kept_by_first = create_job_of(client, employer, IT, 1)
+    kept_by_second = create_job_of(client, employer, "ACCOUNTANT", 2)
+    dropped = create_job_of(client, employer, "CHEF", 3)
+    headers = create_candidate(client, "uv@example.com")
+    cv_id = upload_cv(client, headers)
+
+    # Gán sẵn nhóm ngành để kiểm soát chính xác top-2 của CV và từng tin.
+    def scores(first, second, third):
+        return [
+            {"label": first, "confidence": 0.6},
+            {"label": second, "confidence": 0.3},
+            {"label": third, "confidence": 0.1},
+        ]
+
+    with session_factory() as database_session:
+        cv_class = database_session.scalar(
+            select(CVClassification).where(CVClassification.cv_id == cv_id)
+        )
+        cv_class.confidence = 0.6
+        cv_class.top_labels = scores(IT, "HR", "CHEF")
+
+        for job_id, top in [
+            (kept_by_first, scores(IT, "SALES", "HR")),
+            (kept_by_second, scores("ACCOUNTANT", "HR", IT)),
+            (dropped, scores("CHEF", "SALES", "HR")),
+        ]:
+            job_class = database_session.scalar(
+                select(JobClassification).where(
+                    JobClassification.job_id == job_id
+                )
+            )
+            job_class.top_labels = top
+
+        database_session.commit()
+
+    response = client.post("/candidate/job-recommendations", headers=headers)
+    body = response.json()
+
+    assert {item["job_id"] for item in body["items"]} == {
+        kept_by_first,
+        kept_by_second,
+    }
+    assert [item["label"] for item in body["industry_filter"]["labels"]] == [
+        IT,
+        "HR",
+    ]
