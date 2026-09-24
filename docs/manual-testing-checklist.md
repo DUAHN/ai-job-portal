@@ -125,6 +125,16 @@ backend, xóa `backend/job_portal.db`, khởi động lại backend.
 - [ ] Xóa CV: khung trích xuất biến mất
 - [ ] Nhà tuyển dụng gọi thẳng `/candidate/cv/extraction` trên Swagger: nhận `403`
 
+## 11b. Nhóm ngành của CV
+
+- [ ] Tải lên PDF có chữ: khung "Nhóm ngành của CV" hiện tên ngành tiếng Việt, độ tin cậy và ba thanh xác suất
+- [ ] Tải lên CV ngành khác (ví dụ CV kế toán sau CV lập trình): nhóm ngành đổi theo
+- [ ] Bấm Phân loại lại: thời điểm phân loại đổi, kết quả giữ nguyên
+- [ ] Tải lên PDF dạng ảnh: khung báo chưa đọc được chữ, nút Phân loại lại bị mờ
+- [ ] Xóa CV: khung nhóm ngành biến mất
+- [ ] Đổi tên tạm file `backend/models/industry_classifier.joblib` rồi khởi động lại backend: tải CV vẫn thành công, khung báo chưa được phân loại, bấm Phân loại lại hiện lỗi mô hình chưa sẵn sàng. Đổi tên lại như cũ sau khi thử
+- [ ] Nhà tuyển dụng gọi thẳng `/candidate/cv/classification` trên Swagger: nhận `403`
+
 ## 12. Điểm phù hợp và việc làm được đề xuất
 
 - [ ] Đăng một tin đúng ngành với CV và một tin trái ngành hẳn

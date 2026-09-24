@@ -139,6 +139,26 @@ def mistakes_table(evaluation: Evaluation, limit: int = 10) -> list[str]:
     return lines
 
 
+# Bảng phân tích ngưỡng độ tin cậy.
+def confidence_section(evaluation: Evaluation) -> list[str]:
+    lines = [
+        "| Ngưỡng | Tỉ lệ CV đạt ngưỡng | Số CV | Top-1 trong nhóm | "
+        "Top-2 trong nhóm |",
+        "|---:|---:|---:|---:|---:|",
+    ]
+
+    for row in evaluation.confidence:
+        lines.append(
+            f"| {row['threshold']:.1f} "
+            f"| {percent(row['coverage'])} "
+            f"| {row['count']} "
+            f"| {percent(row['top1_accuracy'])} "
+            f"| {percent(row['top2_accuracy'])} |"
+        )
+
+    return lines
+
+
 # Bảng thống kê dữ liệu lấy từ dataset_summary.json.
 def dataset_table(summary: dict) -> list[str]:
     if not summary:
@@ -230,13 +250,28 @@ def write_markdown_report(
             "",
             *mistakes_table(test),
             "",
+            "## 6. Ngưỡng độ tin cậy",
+            "",
+            "Độ tin cậy là xác suất cao nhất mô hình gán cho một ngành. Bảng "
+            "cho biết nếu chỉ tin kết quả khi độ tin cậy đạt ngưỡng thì dùng "
+            "được cho bao nhiêu CV và đúng tới đâu. Hệ thống dựa vào bảng này "
+            "để quyết định khi nào lọc tin tuyển dụng theo ngành.",
+            "",
+            "### Tập kiểm thử Kaggle",
+            "",
+            *confidence_section(test),
+            "",
         ]
 
         vi = vi_results.get(deployed.config.name)
 
         if vi:
             lines += [
-                "## 6. Kết quả trên CV tiếng Việt",
+                "### Tập CV tiếng Việt",
+                "",
+                *confidence_section(vi),
+                "",
+                "## 7. Kết quả trên CV tiếng Việt",
                 "",
                 f"- Số CV: {vi.count}",
                 f"- Accuracy: {percent(vi.accuracy)}",

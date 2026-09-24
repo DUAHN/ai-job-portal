@@ -104,6 +104,26 @@ không đổi.
 Các file trên chỉ chứa số liệu tổng hợp và tham số mô hình, không chứa nội dung
 CV. Mô hình được học từ bộ dữ liệu công khai, không dùng CV tiếng Việt.
 
+## Dự đoán trong hệ thống
+
+| File | Vai trò |
+|---|---|
+| `app/industry_classifier.py` | Nạp file mô hình một lần, dự đoán ngành, độ tin cậy và ba ngành cao nhất |
+| `app/classification_service.py` | Chạy dự đoán cho một CV và lưu vào bảng `cv_classifications` |
+| `app/routers/cvs.py` | Gọi phân loại khi tải CV lên; API `GET` và `POST /candidate/cv/classification` |
+
+Mô hình chỉ được dùng khi khớp với cấu hình lúc huấn luyện: cùng phiên bản định
+dạng file, cùng mô hình embedding, cùng cách chia đoạn. Nếu không khớp, hoặc
+thiếu file, hoặc mô hình Sentence Transformers không chạy, module trả về `None`
+và CV đơn giản là chưa có nhóm ngành. Các chức năng khác vẫn chạy bình thường.
+
+CV dưới 20 từ sau khi làm sạch không được phân loại.
+
+| Biến môi trường | Mặc định | Ý nghĩa |
+|---|---|---|
+| `INDUSTRY_MODEL_PATH` | `backend/models/industry_classifier.joblib` | Đường dẫn file mô hình |
+| `INDUSTRY_CLASSIFIER_ENABLED` | `1` | Đặt `0` để tắt phân loại |
+
 ### Giới hạn
 
 - Tập CV tiếng Việt hiện là CV tổng hợp do AI tạo (xem `data/private/NGUON.md`

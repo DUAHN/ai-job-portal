@@ -14,7 +14,13 @@ from fastapi.responses import FileResponse
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app import config, cv_storage, match_service
+from app import (
+    classification_service,
+    config,
+    cv_storage,
+    industry_classifier,
+    match_service,
+)
 from app.cv_extract import extract_from_text
 from app.cv_text import (
     STATUS_ENCRYPTED,
@@ -23,8 +29,21 @@ from app.cv_text import (
 )
 from app.database import get_db
 from app.dependencies import candidate_required
-from app.models import CV, CVExtraction, CandidateProfile, User
-from app.schemas import CVDetailResponse, CVExtractionResponse, CVResponse
+from app.industry_labels import label_display_name
+from app.models import (
+    CV,
+    CVClassification,
+    CVExtraction,
+    CandidateProfile,
+    User,
+)
+from app.schemas import (
+    CVClassificationResponse,
+    CVDetailResponse,
+    CVExtractionResponse,
+    CVResponse,
+    IndustryScoreResponse,
+)
 
 
 router = APIRouter(
@@ -196,6 +215,10 @@ def upload_cv(
     if previous_cv:
         cv_storage.delete_cv_file(previous_cv.file_path)
         match_service.delete_matches(previous_cv.id, database_session)
+        classification_service.delete_classification(
+            previous_cv.id,
+            database_session,
+        )
         delete_extraction(previous_cv.id, database_session)
         database_session.delete(previous_cv)
         database_session.flush()
@@ -215,6 +238,14 @@ def upload_cv(
 
     # Trích xuất ngay trong request giống như bước đọc văn bản ở trên.
     extraction = run_extraction(cv, database_session)
+
+    # Đoán nhóm ngành của CV. Giống bước chấm điểm bên dưới, lỗi ở đây
+    # không được làm hỏng việc tải CV lên.
+    try:
+        with database_session.begin_nested():
+            classification_service.run_classification(cv, database_session)
+    except Exception:
+        pass
 
     # Chấm luôn với các tin đang tuyển để ứng viên có ngay danh sách việc
     # làm gợi ý. Bước này không được làm hỏng việc tải CV lên, nên nếu có
@@ -287,6 +318,7 @@ def delete_cv(
 
     cv_storage.delete_cv_file(cv.file_path)
     match_service.delete_matches(cv.id, database_session)
+    classification_service.delete_classification(cv.id, database_session)
     delete_extraction(cv.id, database_session)
     database_session.delete(cv)
     database_session.commit()
@@ -330,3 +362,94 @@ def rerun_cv_extraction(
     database_session.refresh(extraction)
 
     return extraction
+
+
+# Chuyển bản ghi phân loại thành dữ liệu trả về, kèm tên ngành tiếng Việt.
+def create_classification_response(
+    classification: CVClassification,
+) -> CVClassificationResponse:
+    return CVClassificationResponse(
+        id=classification.id,
+        cv_id=classification.cv_id,
+        label=classification.label,
+        label_name=label_display_name(classification.label),
+        confidence=classification.confidence,
+        top_labels=[
+            IndustryScoreResponse(
+                label=str(item["label"]),
+                label_name=label_display_name(str(item["label"])),
+                confidence=float(item["confidence"]),
+            )
+            for item in classification.top_labels or []
+        ],
+        model_name=classification.model_name,
+        classified_at=classification.classified_at,
+    )
+
+
+# Xem nhóm ngành đã dự đoán cho CV hiện tại.
+@router.get(
+    "/cv/classification",
+    response_model=CVClassificationResponse,
+)
+def read_cv_classification(
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+) -> CVClassificationResponse:
+    profile = get_candidate_profile(current_user, database_session)
+    cv = get_current_cv(profile, database_session)
+
+    classification = classification_service.get_classification(
+        cv.id,
+        database_session,
+    )
+
+    if not classification:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="CV chưa được phân loại nhóm ngành",
+        )
+
+    return create_classification_response(classification)
+
+
+# Phân loại lại CV hiện tại, kết quả mới đè lên kết quả cũ.
+@router.post(
+    "/cv/classification",
+    response_model=CVClassificationResponse,
+)
+def rerun_cv_classification(
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+) -> CVClassificationResponse:
+    profile = get_candidate_profile(current_user, database_session)
+    cv = get_current_cv(profile, database_session)
+
+    if not industry_classifier.has_enough_text(cv.extracted_text):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="CV có quá ít chữ để phân loại nhóm ngành",
+        )
+
+    if not industry_classifier.is_available():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Mô hình phân loại nhóm ngành chưa sẵn sàng",
+        )
+
+    classification = classification_service.run_classification(
+        cv,
+        database_session,
+    )
+
+    if classification is None:
+        database_session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Không phân loại được CV, vui lòng thử lại sau",
+        )
+
+    database_session.commit()
+    database_session.refresh(classification)
+
+    return create_classification_response(classification)

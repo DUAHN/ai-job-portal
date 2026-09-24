@@ -162,6 +162,28 @@ export type CVExtraction = {
   extracted_at: string
 }
 
+// Một ngành kèm xác suất mô hình gán cho ngành đó.
+export type IndustryScore = {
+  label: string
+  // Tên tiếng Việt của ngành.
+  label_name: string
+  // Xác suất từ 0 đến 1.
+  confidence: number
+}
+
+// Nhóm ngành của CV do mô hình phân loại dự đoán.
+export type CVClassification = {
+  id: number
+  cv_id: number
+  label: string
+  label_name: string
+  confidence: number
+  // Các ngành có xác suất cao nhất, sắp giảm dần.
+  top_labels: IndustryScore[]
+  model_name: string | null
+  classified_at: string
+}
+
 // Điểm phù hợp giữa CV của ứng viên và một tin tuyển dụng.
 export type JobMatch = {
   id: number

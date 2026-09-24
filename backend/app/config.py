@@ -60,3 +60,21 @@ MATCH_USE_EMBEDDING_MODEL = os.getenv(
     "MATCH_USE_EMBEDDING_MODEL",
     "1",
 ).strip().lower() not in {"0", "false", "no"}
+
+
+# ---- Phân loại nhóm ngành của CV ----
+
+# File mô hình do script ml/train.py tạo ra và được commit cùng source.
+INDUSTRY_MODEL_PATH = Path(
+    os.getenv(
+        "INDUSTRY_MODEL_PATH",
+        str(BACKEND_DIR / "models" / "industry_classifier.joblib"),
+    )
+)
+
+# Đặt INDUSTRY_CLASSIFIER_ENABLED=0 để tắt phân loại. Kiểm thử tắt mặc định
+# để không nạp file mô hình thật.
+INDUSTRY_CLASSIFIER_ENABLED = os.getenv(
+    "INDUSTRY_CLASSIFIER_ENABLED",
+    "1",
+).strip().lower() not in {"0", "false", "no"}

@@ -15,7 +15,7 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-Toàn bộ 252 kiểm thử backend phải pass, lint không báo lỗi và build thành công
+Toàn bộ 276 kiểm thử backend phải pass, lint không báo lỗi và build thành công
 trước khi commit.
 
 ## Cách tổ chức
@@ -36,6 +36,7 @@ vào `backend/uploads/`.
 | File | Nội dung |
 |---|---|
 | `tests/conftest.py` | Fixture `client` và `session_factory` dùng chung, pytest tự nạp |
+| `tests/industry_fakes.py` | Hàm sinh vector giả và mô hình phân loại ngành nhỏ dùng trong kiểm thử |
 | `tests/helpers.py` | Các hàm dựng dữ liệu: tạo tài khoản, hồ sơ, tin tuyển dụng, đơn ứng tuyển, và tạo file PDF giả |
 
 ## Phạm vi
@@ -60,7 +61,8 @@ vào `backend/uploads/`.
 | `test_job_match_api.py` | 16 | Trả về đủ các trường; kỹ năng khớp và còn thiếu; kết quả được lưu và dùng lại; chấm lại không tạo thêm bản ghi; chưa có CV, chưa có hồ sơ; tin không tồn tại, tin tạm dừng, doanh nghiệp bị khóa; CV không có chữ; sai vai trò; chưa đăng nhập; mỗi ứng viên chỉ thấy kết quả của CV mình; tải CV mới, xóa CV và trích xuất lại thì kết quả cũ bị thay hoặc xóa |
 | `test_job_recommendation_api.py` | 15 | Tải CV lên là có ngay danh sách gợi ý; tin đúng ngành đứng đầu; mỗi gợi ý đủ thông tin hiển thị; giới hạn số lượng và giá trị `limit` sai; tin đăng sau được chấm bổ sung; tin tạm dừng và doanh nghiệp bị khóa không hiện; chạy lại không tạo thêm bản ghi; tải CV mới thì gợi ý được chấm lại; chưa có CV, chưa có hồ sơ; không có tin nào; sai vai trò; chưa đăng nhập |
 | `test_industry_data.py` | 30 | 24 nhãn ngành và tên tiếng Việt; chuẩn hóa nhãn; làm sạch văn bản bỏ email, link, số điện thoại nhưng giữ khoảng năm; đọc file Kaggle kể cả ô rất dài và sai cột; loại nhãn lạ, CV quá ngắn, CV trùng; chia tập giữ tỉ lệ ngành, không chồng lấn, lặp lại được; ghi và đọc lại file; tập CV tiếng Việt từ PDF và TXT, không lộ tên file, báo đúng dòng lỗi; script chuẩn bị dữ liệu chạy trọn vẹn trên thư mục tạm |
-| `test_industry_training.py` | 18 | Chia CV thành đoạn và giới hạn số đoạn; trung bình và chuẩn hóa vector; sinh vector giữ đúng thứ tự, gửi một lần cho mô hình, trả `None` khi mô hình lỗi; chế độ dự phòng không có mô hình embedding; số phần kiểm định chéo; top-k accuracy; cả bốn cấu hình học được và đánh giá đủ 24 ngành; liệt kê cặp nhầm lẫn; chỉ chọn cấu hình embedding; viết tắt nhãn; script huấn luyện khi thiếu dữ liệu, khi đủ dữ liệu (lưu mô hình, dự đoán lại được, tài liệu không chứa nội dung CV, dùng lại vector đã lưu) và khi không có mô hình embedding |
+| `test_industry_training.py` | 19 | Chia CV thành đoạn và giới hạn số đoạn; trung bình và chuẩn hóa vector; sinh vector giữ đúng thứ tự, gửi một lần cho mô hình, trả `None` khi mô hình lỗi; chế độ dự phòng không có mô hình embedding; số phần kiểm định chéo; top-k accuracy; cả bốn cấu hình học được và đánh giá đủ 24 ngành; liệt kê cặp nhầm lẫn; bảng ngưỡng độ tin cậy; chỉ chọn cấu hình embedding; viết tắt nhãn; script huấn luyện khi thiếu dữ liệu, khi đủ dữ liệu (lưu mô hình, dự đoán lại được, tài liệu không chứa nội dung CV, dùng lại vector đã lưu) và khi không có mô hình embedding |
+| `test_cv_classification.py` | 23 | Dự đoán ngành, độ tin cậy và ba ngành cao nhất; giữ thứ tự và bỏ qua CV quá ngắn; tắt bằng cấu hình; thiếu file, file hỏng, file khác phiên bản, khác mô hình embedding hoặc cách chia đoạn; không có mô hình embedding; mô hình embedding lỗi; tải CV lên là có nhóm ngành; tải CV mới thay kết quả; xóa CV xóa kết quả; phân loại lại không tạo thêm bản ghi; trích xuất lại giữ kết quả; không có mô hình vẫn tải CV được; lỗi phân loại không làm hỏng việc tải CV; CV không có chữ; chưa có CV, chưa có hồ sơ; sai vai trò; chưa đăng nhập; mỗi ứng viên chỉ thấy kết quả của mình |
 | `test_validation.py` | 9 | Mật khẩu ngắn; trường bắt buộc chỉ có khoảng trắng; cắt khoảng trắng thừa; định dạng số điện thoại đúng và sai; website thiếu giao thức; ba trường của tin tuyển dụng |
 
 ## Nguyên tắc khi thêm kiểm thử
@@ -76,3 +78,6 @@ vào `backend/uploads/`.
   được ghi vào thư mục tạm `tmp_path` của pytest.
 - Kiểm thử phần huấn luyện không tải Sentence Transformers: fixture
   `fake_encoder` thay `embedding.encode_texts` bằng hàm băm từ thành vector.
+- Kiểm thử không nạp `backend/models/industry_classifier.joblib`: `conftest.py`
+  đặt `INDUSTRY_CLASSIFIER_ENABLED=0`. Test cần mô hình dùng
+  `tests/industry_fakes.py` để huấn luyện một mô hình nhỏ trong thư mục tạm.

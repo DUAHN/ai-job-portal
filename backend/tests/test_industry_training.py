@@ -357,6 +357,7 @@ def test_train_script_saves_model_and_report(
         assert config.description in markdown
     assert "(chọn)" in markdown
     assert "Kết quả trên CV tiếng Việt" in markdown
+    assert "Ngưỡng độ tin cậy" in markdown
     assert vi_records[0]["text"][:30] not in markdown
 
     confusion_lines = train.CONFUSION_FILE.read_text(
@@ -391,3 +392,28 @@ def test_train_script_without_embedding_model(tmp_path, monkeypatch):
     assert "TF-IDF + Logistic Regression" in markdown
     assert "Embedding + Logistic Regression" not in markdown
     assert "Chưa chọn được mô hình" in markdown
+
+
+def test_confidence_table():
+    probabilities = [[0.9, 0.1], [0.55, 0.45], [0.4, 0.6]]
+    classes = ["A", "B"]
+    truth = ["A", "B", "B"]
+
+    rows = training.confidence_table(
+        probabilities,
+        classes,
+        truth,
+        thresholds=[0.0, 0.58, 0.95],
+    )
+
+    assert rows[0]["coverage"] == pytest.approx(1.0)
+    assert rows[0]["top1_accuracy"] == pytest.approx(2 / 3)
+    assert rows[0]["top2_accuracy"] == pytest.approx(1.0)
+    # Ngưỡng 0.58: chỉ còn CV thứ nhất và thứ ba, cả hai đều đúng.
+    assert rows[1]["count"] == 2
+    assert rows[1]["top1_accuracy"] == pytest.approx(1.0)
+    # Ngưỡng quá cao: không còn CV nào.
+    assert rows[2]["count"] == 0
+    assert rows[2]["coverage"] == 0.0
+    assert rows[2]["top1_accuracy"] == 0.0
+    assert training.confidence_table([], classes, []) == []

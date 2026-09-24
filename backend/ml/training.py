@@ -202,6 +202,50 @@ def top_k_accuracy(
     return hits / len(true_labels)
 
 
+# Các ngưỡng độ tin cậy được thử khi phân tích nên lọc tin theo ngành lúc nào.
+CONFIDENCE_THRESHOLDS = [0.0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+
+
+# Với mỗi ngưỡng: bao nhiêu phần trăm CV có độ tin cậy cao nhất đạt ngưỡng,
+# và trong nhóm CV đó mô hình đoán đúng bao nhiêu (top-1 và top-2).
+def confidence_table(
+    probabilities,
+    classes: list[str],
+    true_labels: list[str],
+    thresholds: list[float] | None = None,
+) -> list[dict[str, float]]:
+    matrix = np.asarray(probabilities)
+    rows = []
+
+    if not true_labels:
+        return rows
+
+    confidences = matrix.max(axis=1)
+
+    for threshold in thresholds or CONFIDENCE_THRESHOLDS:
+        selected = [
+            index
+            for index, value in enumerate(confidences)
+            if value >= threshold
+        ]
+        chosen_labels = [true_labels[index] for index in selected]
+        chosen_probabilities = matrix[selected] if selected else []
+
+        rows.append({
+            "threshold": threshold,
+            "coverage": len(selected) / len(true_labels),
+            "count": len(selected),
+            "top1_accuracy": top_k_accuracy(
+                chosen_probabilities, classes, chosen_labels, 1
+            ),
+            "top2_accuracy": top_k_accuracy(
+                chosen_probabilities, classes, chosen_labels, 2
+            ),
+        })
+
+    return rows
+
+
 @dataclass
 class Evaluation:
     count: int
@@ -215,6 +259,7 @@ class Evaluation:
     per_label: dict[str, dict[str, float]] = field(default_factory=dict)
     confusion: list[list[int]] = field(default_factory=list)
     mistakes: list[tuple[str, str, int]] = field(default_factory=list)
+    confidence: list[dict[str, float]] = field(default_factory=list)
 
 
 # Đánh giá một mô hình đã huấn luyện trên một tập dữ liệu.
@@ -289,6 +334,7 @@ def evaluate(
             (truth, guess, count)
             for (truth, guess), count in mistakes.most_common()
         ],
+        confidence=confidence_table(probabilities, classes, true_labels),
     )
 
 

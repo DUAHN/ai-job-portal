@@ -2,7 +2,7 @@
 
 File này do script `backend/ml/train.py` tự tạo. Không sửa tay; chạy lại script để cập nhật.
 
-- Ngày chạy: 2026-09-24 05:58 UTC
+- Ngày chạy: 2026-09-24 06:17 UTC
 - Mô hình embedding: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`
 - Python 3.14.4, scikit-learn 1.9.1
 - Hạt giống ngẫu nhiên: 42. Hệ số C chọn trong {0.1, 1, 10, 100} bằng kiểm định chéo 5 phần trên tập huấn luyện, theo macro F1.
@@ -25,8 +25,8 @@ Accuracy, Macro P/R/F1 và Top-2 đo trên tập kiểm thử Kaggle. Top-2 là 
 
 | Cấu hình | C | Macro F1 (CV 5 phần) | Accuracy | Macro P | Macro R | Macro F1 | Top-2 | Accuracy CV Việt | Top-2 CV Việt | Thời gian huấn luyện |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| TF-IDF + Logistic Regression | 100 | 0.591 | 66.4% | 0.668 | 0.624 | 0.619 | 81.9% | 45.8% | 47.9% | 59 giây |
-| TF-IDF + SVM tuyến tính | 100 | 0.624 | 69.4% | 0.681 | 0.653 | 0.649 | 83.3% | 47.9% | 50.0% | 31 giây |
+| TF-IDF + Logistic Regression | 100 | 0.591 | 66.4% | 0.668 | 0.624 | 0.619 | 81.9% | 45.8% | 47.9% | 60 giây |
+| TF-IDF + SVM tuyến tính | 100 | 0.624 | 69.4% | 0.681 | 0.653 | 0.649 | 83.3% | 47.9% | 50.0% | 30 giây |
 | Embedding + Logistic Regression (chọn) | 10 | 0.553 | 59.8% | 0.580 | 0.598 | 0.580 | 73.8% | 83.3% | 89.6% | 1 giây |
 | Embedding + SVM tuyến tính | 1 | 0.544 | 59.8% | 0.549 | 0.556 | 0.536 | 76.5% | 79.2% | 85.4% | 12 giây |
 
@@ -111,7 +111,37 @@ Hàng là ngành thật, cột là ngành mô hình dự đoán. Bản đầy đ
 | DIGITAL-MEDIA | PUBLIC-RELATIONS | 3 |
 | ENGINEERING | CONSULTANT | 3 |
 
-## 6. Kết quả trên CV tiếng Việt
+## 6. Ngưỡng độ tin cậy
+
+Độ tin cậy là xác suất cao nhất mô hình gán cho một ngành. Bảng cho biết nếu chỉ tin kết quả khi độ tin cậy đạt ngưỡng thì dùng được cho bao nhiêu CV và đúng tới đâu. Hệ thống dựa vào bảng này để quyết định khi nào lọc tin tuyển dụng theo ngành.
+
+### Tập kiểm thử Kaggle
+
+| Ngưỡng | Tỉ lệ CV đạt ngưỡng | Số CV | Top-1 trong nhóm | Top-2 trong nhóm |
+|---:|---:|---:|---:|---:|
+| 0.0 | 100.0% | 497 | 59.8% | 73.8% |
+| 0.2 | 94.4% | 469 | 62.0% | 76.3% |
+| 0.3 | 81.9% | 407 | 65.6% | 79.9% |
+| 0.4 | 66.6% | 331 | 72.5% | 83.7% |
+| 0.5 | 53.7% | 267 | 78.3% | 86.9% |
+| 0.6 | 44.5% | 221 | 81.4% | 88.7% |
+| 0.7 | 32.8% | 163 | 86.5% | 90.2% |
+| 0.8 | 23.7% | 118 | 89.8% | 92.4% |
+
+### Tập CV tiếng Việt
+
+| Ngưỡng | Tỉ lệ CV đạt ngưỡng | Số CV | Top-1 trong nhóm | Top-2 trong nhóm |
+|---:|---:|---:|---:|---:|
+| 0.0 | 100.0% | 48 | 83.3% | 89.6% |
+| 0.2 | 91.7% | 44 | 84.1% | 90.9% |
+| 0.3 | 85.4% | 41 | 82.9% | 90.2% |
+| 0.4 | 79.2% | 38 | 84.2% | 92.1% |
+| 0.5 | 66.7% | 32 | 90.6% | 100.0% |
+| 0.6 | 52.1% | 25 | 96.0% | 100.0% |
+| 0.7 | 45.8% | 22 | 95.5% | 100.0% |
+| 0.8 | 35.4% | 17 | 100.0% | 100.0% |
+
+## 7. Kết quả trên CV tiếng Việt
 
 - Số CV: 48
 - Accuracy: 83.3%

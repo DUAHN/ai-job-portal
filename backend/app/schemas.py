@@ -384,6 +384,32 @@ class CVExtractionResponse(BaseModel):
     extracted_at: datetime
 
 
+# Một ngành kèm xác suất, dùng trong danh sách các ngành có điểm cao nhất.
+class IndustryScoreResponse(BaseModel):
+    label: str
+    label_name: str
+    confidence: float
+
+
+# Nhóm ngành của CV do mô hình phân loại dự đoán.
+class CVClassificationResponse(BaseModel):
+    id: int
+    cv_id: int
+
+    # Mã ngành và tên tiếng Việt, ví dụ INFORMATION-TECHNOLOGY.
+    label: str
+    label_name: str
+
+    # Xác suất của ngành được chọn, từ 0 đến 1.
+    confidence: float
+
+    # Các ngành có xác suất cao nhất, sắp giảm dần.
+    top_labels: list[IndustryScoreResponse]
+
+    model_name: str | None
+    classified_at: datetime
+
+
 # Kết quả đánh giá mức độ phù hợp giữa CV của ứng viên và một tin tuyển dụng.
 class JobMatchResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
