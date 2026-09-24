@@ -20,6 +20,11 @@ venv/
 *.db-shm
 uploads/
 
+# Dữ liệu huấn luyện và CV tự thu: chỉ commit file hướng dẫn và file mẫu
+backend/data/*
+!backend/data/README.md
+!backend/data/labels.example.csv
+
 # Trình soạn thảo và hệ điều hành
 .vscode/
 .idea/

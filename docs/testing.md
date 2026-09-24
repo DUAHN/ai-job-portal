@@ -15,7 +15,7 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-Toàn bộ 204 kiểm thử backend phải pass, lint không báo lỗi và build thành công
+Toàn bộ 234 kiểm thử backend phải pass, lint không báo lỗi và build thành công
 trước khi commit.
 
 ## Cách tổ chức
@@ -59,6 +59,7 @@ vào `backend/uploads/`.
 | `test_matching.py` | 14 | Kết quả có đủ các trường; điểm trong khoảng 0 đến 100; tin đúng ngành cao điểm hơn tin khác ngành; kỹ năng khớp và còn thiếu; khớp đủ và không khớp kỹ năng nào; tin không nêu công nghệ; CV chưa trích xuất; CV không có chữ; chấm nhiều tin cùng lúc cho kết quả như chấm từng tin; danh sách tin rỗng; kỹ năng viết hoa thường khác nhau |
 | `test_job_match_api.py` | 16 | Trả về đủ các trường; kỹ năng khớp và còn thiếu; kết quả được lưu và dùng lại; chấm lại không tạo thêm bản ghi; chưa có CV, chưa có hồ sơ; tin không tồn tại, tin tạm dừng, doanh nghiệp bị khóa; CV không có chữ; sai vai trò; chưa đăng nhập; mỗi ứng viên chỉ thấy kết quả của CV mình; tải CV mới, xóa CV và trích xuất lại thì kết quả cũ bị thay hoặc xóa |
 | `test_job_recommendation_api.py` | 15 | Tải CV lên là có ngay danh sách gợi ý; tin đúng ngành đứng đầu; mỗi gợi ý đủ thông tin hiển thị; giới hạn số lượng và giá trị `limit` sai; tin đăng sau được chấm bổ sung; tin tạm dừng và doanh nghiệp bị khóa không hiện; chạy lại không tạo thêm bản ghi; tải CV mới thì gợi ý được chấm lại; chưa có CV, chưa có hồ sơ; không có tin nào; sai vai trò; chưa đăng nhập |
+| `test_industry_data.py` | 30 | 24 nhãn ngành và tên tiếng Việt; chuẩn hóa nhãn; làm sạch văn bản bỏ email, link, số điện thoại nhưng giữ khoảng năm; đọc file Kaggle kể cả ô rất dài và sai cột; loại nhãn lạ, CV quá ngắn, CV trùng; chia tập giữ tỉ lệ ngành, không chồng lấn, lặp lại được; ghi và đọc lại file; tập CV tiếng Việt từ PDF và TXT, không lộ tên file, báo đúng dòng lỗi; script chuẩn bị dữ liệu chạy trọn vẹn trên thư mục tạm |
 | `test_validation.py` | 9 | Mật khẩu ngắn; trường bắt buộc chỉ có khoảng trắng; cắt khoảng trắng thừa; định dạng số điện thoại đúng và sai; website thiếu giao thức; ba trường của tin tuyển dụng |
 
 ## Nguyên tắc khi thêm kiểm thử
@@ -70,3 +71,5 @@ vào `backend/uploads/`.
 - Không dùng CV thật. File PDF trong kiểm thử được tạo ngay lúc chạy bằng các
   hàm `build_pdf_bytes`, `build_pdf_without_text_bytes`,
   `build_encrypted_pdf_bytes` và `build_broken_pdf_bytes` trong `helpers.py`.
+- Kiểm thử phần phân loại ngành không đọc thư mục `backend/data/`: dữ liệu giả
+  được ghi vào thư mục tạm `tmp_path` của pytest.

@@ -54,6 +54,8 @@ backend/
     schemas.py         Kiểu dữ liệu vào ra và quy tắc kiểm tra
     job_options.py     Danh sách địa điểm và loại hình cố định
     routers/           Các nhóm API
+  ml/                  Script chuẩn bị dữ liệu và huấn luyện mô hình phân loại ngành
+  data/                Dữ liệu huấn luyện, không commit (xem data/README.md)
   tests/               Kiểm thử tự động
   create_admin.py      Tạo tài khoản quản trị viên
 frontend/
@@ -180,6 +182,7 @@ Danh sách kiểm thử thủ công nằm ở `docs/manual-testing-checklist.md`
 - `frontend\.env.local`
 - File CV thật và mọi dữ liệu cá nhân của ứng viên
 - Thư mục `uploads/`
+- Dữ liệu trong `backend/data/` (bộ Kaggle và CV tiếng Việt tự thu)
 
 Các mục trên đã được khai báo trong `.gitignore`.
 
@@ -191,6 +194,7 @@ Các mục trên đã được khai báo trong `.gitignore`.
 | `docs/project-overview.md` | Tổng quan mục tiêu, vai trò và quy trình AI dự kiến |
 | `docs/features-and-api.md` | Chức năng, ma trận phân quyền và danh sách API |
 | `docs/cv-extraction.md` | Cách trích xuất thông tin từ CV, giới hạn và hướng nâng cấp |
-| `docs/ban-giao-giai-doan-sau.md` | Bàn giao sang giai đoạn so khớp ngữ nghĩa |
+| `docs/semantic-matching.md` | So khớp ngữ nghĩa giữa CV và tin tuyển dụng |
+| `docs/industry-classification.md` | Dữ liệu và mô hình phân loại nhóm ngành của CV |
 | `docs/testing.md` | Cách chạy và phạm vi kiểm thử tự động |
 | `docs/manual-testing-checklist.md` | Danh sách kiểm tra thủ công trên trình duyệt |
