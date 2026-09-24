@@ -218,8 +218,20 @@ export type JobRecommendation = {
   created_at: string
 }
 
+// Thông tin về việc lọc tin tuyển dụng theo nhóm ngành của CV.
+export type IndustryFilter = {
+  applied: boolean
+  // applied, no_classification, low_confidence, model_unavailable,
+  // too_few_jobs.
+  reason: string
+  labels: { label: string; label_name: string }[]
+  total_jobs: number
+  kept_jobs: number
+}
+
 // Danh sách việc làm gợi ý, sắp theo điểm phù hợp giảm dần.
 export type JobRecommendationList = {
   items: JobRecommendation[]
   total: number
+  industry_filter: IndustryFilter | null
 }

@@ -15,7 +15,7 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-Toàn bộ 276 kiểm thử backend phải pass, lint không báo lỗi và build thành công
+Toàn bộ 289 kiểm thử backend phải pass, lint không báo lỗi và build thành công
 trước khi commit.
 
 ## Cách tổ chức
@@ -63,6 +63,7 @@ vào `backend/uploads/`.
 | `test_industry_data.py` | 30 | 24 nhãn ngành và tên tiếng Việt; chuẩn hóa nhãn; làm sạch văn bản bỏ email, link, số điện thoại nhưng giữ khoảng năm; đọc file Kaggle kể cả ô rất dài và sai cột; loại nhãn lạ, CV quá ngắn, CV trùng; chia tập giữ tỉ lệ ngành, không chồng lấn, lặp lại được; ghi và đọc lại file; tập CV tiếng Việt từ PDF và TXT, không lộ tên file, báo đúng dòng lỗi; script chuẩn bị dữ liệu chạy trọn vẹn trên thư mục tạm |
 | `test_industry_training.py` | 19 | Chia CV thành đoạn và giới hạn số đoạn; trung bình và chuẩn hóa vector; sinh vector giữ đúng thứ tự, gửi một lần cho mô hình, trả `None` khi mô hình lỗi; chế độ dự phòng không có mô hình embedding; số phần kiểm định chéo; top-k accuracy; cả bốn cấu hình học được và đánh giá đủ 24 ngành; liệt kê cặp nhầm lẫn; bảng ngưỡng độ tin cậy; chỉ chọn cấu hình embedding; viết tắt nhãn; script huấn luyện khi thiếu dữ liệu, khi đủ dữ liệu (lưu mô hình, dự đoán lại được, tài liệu không chứa nội dung CV, dùng lại vector đã lưu) và khi không có mô hình embedding |
 | `test_cv_classification.py` | 23 | Dự đoán ngành, độ tin cậy và ba ngành cao nhất; giữ thứ tự và bỏ qua CV quá ngắn; tắt bằng cấu hình; thiếu file, file hỏng, file khác phiên bản, khác mô hình embedding hoặc cách chia đoạn; không có mô hình embedding; mô hình embedding lỗi; tải CV lên là có nhóm ngành; tải CV mới thay kết quả; xóa CV xóa kết quả; phân loại lại không tạo thêm bản ghi; trích xuất lại giữ kết quả; không có mô hình vẫn tải CV được; lỗi phân loại không làm hỏng việc tải CV; CV không có chữ; chưa có CV, chưa có hồ sơ; sai vai trò; chưa đăng nhập; mỗi ứng viên chỉ thấy kết quả của mình |
+| `test_industry_filter.py` | 13 | Không có mô hình thì không lọc; độ tin cậy thấp không lọc; lọc xong còn quá ít tin thì bỏ lọc; chỉ tin cùng ngành được chấm và đề xuất; tin quá ít chữ vẫn được giữ; làm mới gợi ý vẫn lọc; tin khác ngành đã mở xem riêng không lọt vào đề xuất; CV ngành khác đổi danh sách; nhóm ngành của tin được dùng lại; sửa tin thì phân loại lại; mô hình mới thì phân loại lại; mô hình không dùng được thì không lọc; quy tắc so top-2 |
 | `test_validation.py` | 9 | Mật khẩu ngắn; trường bắt buộc chỉ có khoảng trắng; cắt khoảng trắng thừa; định dạng số điện thoại đúng và sai; website thiếu giao thức; ba trường của tin tuyển dụng |
 
 ## Nguyên tắc khi thêm kiểm thử

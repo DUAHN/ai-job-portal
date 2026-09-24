@@ -25,7 +25,8 @@ jobs.requirements       ─┘   matching.py      matched_skills
 
 Việc chấm điểm chạy ngay trong request, không chạy nền. Có ba thời điểm:
 
-1. Khi ứng viên tải CV lên: chấm với toàn bộ tin đang tuyển, tối đa 100 tin.
+1. Khi ứng viên tải CV lên: chấm với các tin đang tuyển, tối đa 100 tin, sau khi
+   lọc theo nhóm ngành của CV (xem `docs/industry-classification.md`).
 2. Khi ứng viên mở một tin chưa từng chấm: chấm riêng cặp đó rồi lưu lại.
 3. Khi ứng viên bấm chấm lại hoặc làm mới gợi ý.
 
@@ -159,8 +160,8 @@ và đổi tên phương pháp; phần API, database và giao diện không ph�
 
 Thứ tự dự kiến:
 
-1. Mô hình phân loại nhóm ngành cho CV, dùng để lọc trước khi chấm điểm ngữ
-   nghĩa, cũng là mô hình tự huấn luyện đầu tiên của đề tài.
+1. Đã làm: mô hình phân loại nhóm ngành cho CV, dùng để lọc trước khi chấm
+   điểm ngữ nghĩa (`app/industry_filter.py`).
 2. LLM sinh lời giải thích cho từng kết quả, ghi vào cột `explanation`.
 3. Học trọng số kết hợp `semantic_score` và `skill_score` từ dữ liệu gán nhãn,
    thay cho tỉ lệ 60/40 chọn tay.

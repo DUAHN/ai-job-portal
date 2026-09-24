@@ -455,7 +455,31 @@ class JobRecommendationResponse(BaseModel):
     created_at: datetime
 
 
+# Một ngành gồm mã và tên tiếng Việt.
+class IndustryLabelResponse(BaseModel):
+    label: str
+    label_name: str
+
+
+# Thông tin về việc lọc tin tuyển dụng theo nhóm ngành của CV.
+class IndustryFilterResponse(BaseModel):
+    # True nếu danh sách đề xuất chỉ gồm tin thuộc nhóm ngành phù hợp.
+    applied: bool
+
+    # applied, no_classification, low_confidence, model_unavailable,
+    # too_few_jobs. Xem app/industry_filter.py.
+    reason: str
+
+    # Các ngành cao nhất của CV được dùng để lọc.
+    labels: list[IndustryLabelResponse]
+
+    # Số tin đang tuyển được xét và số tin còn lại sau khi lọc.
+    total_jobs: int
+    kept_jobs: int
+
+
 # Danh sách việc làm gợi ý, sắp theo điểm phù hợp giảm dần.
 class JobRecommendationListResponse(BaseModel):
     items: list[JobRecommendationResponse]
     total: int
+    industry_filter: IndustryFilterResponse | None = None

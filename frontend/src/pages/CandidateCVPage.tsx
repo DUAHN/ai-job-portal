@@ -18,6 +18,7 @@ import type {
   CandidateCV,
   CVClassification,
   CVExtraction,
+  IndustryFilter,
   JobRecommendation,
   JobRecommendationList,
 } from '../types'
@@ -63,6 +64,9 @@ function CandidateCVPage() {
 
   const [recommendations, setRecommendations] = useState<JobRecommendation[]>(
     [],
+  )
+  const [industryFilter, setIndustryFilter] = useState<IndustryFilter | null>(
+    null,
   )
   const [isRecommendationLoading, setIsRecommendationLoading] =
     useState(false)
@@ -240,6 +244,7 @@ function CandidateCVPage() {
 
         if (!isCancelled) {
           setRecommendations(data.items)
+          setIndustryFilter(data.industry_filter)
         }
       } catch (error) {
         if (isCancelled) {
@@ -247,6 +252,7 @@ function CandidateCVPage() {
         }
 
         setRecommendations([])
+        setIndustryFilter(null)
         setRecommendationError(
           error instanceof Error
             ? error.message
@@ -282,6 +288,7 @@ function CandidateCVPage() {
       )
 
       setRecommendations(data.items)
+      setIndustryFilter(data.industry_filter)
     } catch (error) {
       setRecommendationError(
         error instanceof Error
@@ -461,6 +468,7 @@ function CandidateCVPage() {
       setClassification(null)
       setClassificationError('')
       setRecommendations([])
+      setIndustryFilter(null)
       setRecommendationError('')
       setSuccessMessage('Đã xóa CV.')
       resetFileInput()
@@ -639,6 +647,7 @@ function CandidateCVPage() {
       {cv && (
         <JobRecommendationCard
           recommendations={recommendations}
+          industryFilter={industryFilter}
           isLoading={isRecommendationLoading}
           isRefreshing={isRefreshingRecommendations}
           errorMessage={recommendationError}

@@ -78,3 +78,16 @@ INDUSTRY_CLASSIFIER_ENABLED = os.getenv(
     "INDUSTRY_CLASSIFIER_ENABLED",
     "1",
 ).strip().lower() not in {"0", "false", "no"}
+
+# Lọc tin tuyển dụng theo nhóm ngành trước khi chấm điểm. Các ngưỡng được
+# chọn từ bảng "Ngưỡng độ tin cậy" trong docs/industry-classification-results.md.
+# Chỉ lọc khi độ tin cậy của CV đạt mức này.
+INDUSTRY_FILTER_MIN_CONFIDENCE = float(
+    os.getenv("INDUSTRY_FILTER_MIN_CONFIDENCE", "0.5")
+)
+
+# Số ngành cao nhất của CV và của tin được đem ra so.
+INDUSTRY_FILTER_TOP_LABELS = int(os.getenv("INDUSTRY_FILTER_TOP_LABELS", "2"))
+
+# Lọc xong còn ít tin hơn mức này thì bỏ lọc, chấm toàn bộ.
+INDUSTRY_FILTER_MIN_JOBS = int(os.getenv("INDUSTRY_FILTER_MIN_JOBS", "3"))

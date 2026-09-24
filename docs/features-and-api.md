@@ -155,7 +155,7 @@ tuyển. `GET /job-options` trả về toàn bộ danh sách cố định để 
 | `GET` | `/candidate/jobs/{job_id}/match` | Ứng viên, chỉ CV của mình. Có kết quả lưu thì trả về ngay |
 | `POST` | `/candidate/jobs/{job_id}/match` | Ứng viên, chỉ CV của mình. Chấm lại, đè kết quả cũ |
 | `GET` | `/candidate/job-recommendations` | Ứng viên, chỉ CV của mình. Danh sách việc làm phù hợp |
-| `POST` | `/candidate/job-recommendations` | Ứng viên, chỉ CV của mình. Chấm lại toàn bộ tin đang tuyển |
+| `POST` | `/candidate/job-recommendations` | Ứng viên, chỉ CV của mình. Chấm lại các tin đang tuyển sau khi lọc theo nhóm ngành |
 
 Tham số `limit` của hai API đề xuất: mặc định `10`, tối đa `50`, giá trị ngoài
 khoảng cho phép bị từ chối với mã `422`.
@@ -304,6 +304,18 @@ dừng trả về `404`.
 
 Tải CV mới, xóa CV hoặc trích xuất lại đều xóa kết quả cũ, vì điểm gắn với nội
 dung CV tại thời điểm chấm.
+
+Trước khi chấm, danh sách tin được lọc theo nhóm ngành của CV nếu mô hình đủ tự
+tin. Nhóm ngành của tin lưu ở bảng `job_classifications` (cùng cấu trúc với
+`cv_classifications`, thay `cv_id` bằng `job_id`) và bị xóa khi nhà tuyển dụng
+sửa tin. Danh sách đề xuất trả thêm trường `industry_filter`:
+
+| Trường | Nội dung |
+|---|---|
+| `applied` | `true` nếu danh sách chỉ gồm tin thuộc nhóm ngành phù hợp |
+| `reason` | `applied`, `no_classification`, `low_confidence`, `model_unavailable` hoặc `too_few_jobs` |
+| `labels` | Các ngành cao nhất của CV dùng để lọc, gồm `label` và `label_name` |
+| `total_jobs`, `kept_jobs` | Số tin đang tuyển được xét và số tin còn lại sau khi lọc |
 
 Cách tính, mô hình đang dùng và giới hạn xem `docs/semantic-matching.md`.
 

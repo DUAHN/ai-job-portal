@@ -4,11 +4,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import match_service
+from app import industry_filter, match_service
 from app.database import get_db
 from app.dependencies import candidate_required
+from app.industry_labels import label_display_name
 from app.models import CV, CandidateProfile, Job, JobMatch, User
 from app.schemas import (
+    IndustryFilterResponse,
+    IndustryLabelResponse,
     JobMatchResponse,
     JobRecommendationListResponse,
     JobRecommendationResponse,
@@ -108,20 +111,57 @@ def create_recommendation_response(
     )
 
 
+# Chuyển kết quả lọc theo nhóm ngành thành dữ liệu trả về.
+def create_filter_response(
+    result: industry_filter.FilterResult,
+) -> IndustryFilterResponse:
+    return IndustryFilterResponse(
+        applied=result.applied,
+        reason=result.reason,
+        labels=[
+            IndustryLabelResponse(
+                label=label,
+                label_name=label_display_name(label),
+            )
+            for label in result.labels
+        ],
+        total_jobs=result.total_jobs,
+        kept_jobs=len(result.jobs),
+    )
+
+
 # Đọc danh sách gợi ý đã lưu và chuyển thành dữ liệu trả về.
+# Danh sách chỉ gồm các tin qua được bộ lọc nhóm ngành, nếu bộ lọc bật.
 def build_recommendation_list(
     cv: CV,
     database_session: Session,
     limit: int,
 ) -> JobRecommendationListResponse:
-    rows = match_service.get_recommendations(cv, database_session, limit)
+    filter_result = match_service.get_filtered_open_jobs(cv, database_session)
+
+    allowed_job_ids = (
+        {job.id for job in filter_result.jobs}
+        if filter_result.applied
+        else None
+    )
+
+    rows = match_service.get_recommendations(
+        cv,
+        database_session,
+        limit,
+        allowed_job_ids,
+    )
 
     items = [
         create_recommendation_response(match, job, company_name)
         for match, job, company_name in rows
     ]
 
-    return JobRecommendationListResponse(items=items, total=len(items))
+    return JobRecommendationListResponse(
+        items=items,
+        total=len(items),
+        industry_filter=create_filter_response(filter_result),
+    )
 
 
 # Xem điểm phù hợp giữa CV của mình và một tin tuyển dụng.
@@ -196,6 +236,9 @@ def read_job_recommendations(
     cv = get_own_cv(current_user, database_session)
 
     result = build_recommendation_list(cv, database_session, limit)
+
+    # Bộ lọc có thể vừa phân loại thêm tin mới, cần lưu lại.
+    database_session.commit()
 
     if result.items:
         return result

@@ -124,9 +124,60 @@ CV dưới 20 từ sau khi làm sạch không được phân loại.
 | `INDUSTRY_MODEL_PATH` | `backend/models/industry_classifier.joblib` | Đường dẫn file mô hình |
 | `INDUSTRY_CLASSIFIER_ENABLED` | `1` | Đặt `0` để tắt phân loại |
 
+## Lọc tin tuyển dụng trước khi chấm điểm
+
+`app/industry_filter.py` dùng nhóm ngành để bỏ bớt tin khác ngành trước khi chạy
+phần so khớp ngữ nghĩa trong `app/match_service.py`.
+
+1. CV phải có nhóm ngành và độ tin cậy từ **0.5** trở lên. Thấp hơn thì không
+   lọc.
+2. Lấy **2 ngành cao nhất** của CV và 2 ngành cao nhất của từng tin. Tin được
+   giữ nếu hai nhóm có ít nhất một ngành chung.
+3. Tin quá ít chữ, không phân loại được, luôn được giữ.
+4. Lọc xong còn dưới **3 tin** thì bỏ lọc, chấm toàn bộ tin đang tuyển.
+
+Nhóm ngành của tin được dự đoán bằng cùng mô hình với CV, lưu vào bảng
+`job_classifications`. Tin chỉ được phân loại lại khi nhà tuyển dụng sửa nội
+dung, hoặc khi mô hình được huấn luyện lại (`model_name` khác).
+
+API `GET` và `POST /candidate/job-recommendations` trả thêm trường
+`industry_filter` cho biết có lọc hay không, lý do, các ngành dùng để lọc, số tin
+được xét và số tin còn lại. Trang "CV của tôi" hiện một dòng giải thích phía
+trên danh sách gợi ý.
+
+### Vì sao chọn ngưỡng 0.5 và top-2
+
+Theo bảng "Ngưỡng độ tin cậy" trong `docs/industry-classification-results.md`
+của lần huấn luyện hiện tại:
+
+| Ngưỡng | Tập Kaggle: tỉ lệ CV được lọc | Top-2 đúng | CV tiếng Việt: tỉ lệ CV được lọc | Top-2 đúng |
+|---:|---:|---:|---:|---:|
+| 0.0 (luôn lọc) | 100% | 73,8% | 100% | 89,6% |
+| 0.4 | 66,6% | 83,7% | 79,2% | 92,1% |
+| **0.5** | **53,7%** | **86,9%** | **66,7%** | **100%** |
+| 0.6 | 44,5% | 88,7% | 52,1% | 100% |
+
+- Nếu luôn lọc, khoảng 1/4 CV tiếng Anh sẽ bị bỏ mất các tin đúng ngành.
+- Ở ngưỡng 0.5, trong nhóm CV được lọc có gần 87% (tiếng Anh) và 100% (tiếng
+  Việt) CV có ngành đúng nằm trong 2 ngành đầu. Hơn một nửa số CV vẫn được lọc.
+- Lên 0.6 thì độ đúng tăng thêm rất ít nhưng số CV được lọc giảm rõ.
+- Dùng top-2 thay vì chỉ 1 ngành vì top-1 ở ngưỡng 0.5 chỉ đúng 78,3% trên tập
+  Kaggle.
+
+Ba giá trị trên đổi được bằng biến môi trường, không cần sửa code:
+
+| Biến môi trường | Mặc định |
+|---|---|
+| `INDUSTRY_FILTER_MIN_CONFIDENCE` | `0.5` |
+| `INDUSTRY_FILTER_TOP_LABELS` | `2` |
+| `INDUSTRY_FILTER_MIN_JOBS` | `3` |
+
 ### Giới hạn
 
 - Tập CV tiếng Việt hiện là CV tổng hợp do AI tạo (xem `data/private/NGUON.md`
   trên máy), không phải CV thật. Kết quả trên tập này chỉ mang tính tham khảo.
 - BPO chỉ có 4 CV và AUTOMOBILE 7 CV trong tập kiểm thử, nên chỉ số của hai
   ngành này dao động mạnh.
+- Mô hình học từ CV nhưng cũng được dùng để phân loại tin tuyển dụng. Độ chính
+  xác trên tin tuyển dụng chưa được đo riêng vì chưa có tập tin gán nhãn theo 24
+  ngành. Quy tắc so top-2 với top-2 giúp giảm việc loại oan.

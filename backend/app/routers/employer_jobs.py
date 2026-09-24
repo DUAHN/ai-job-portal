@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import industry_filter
 from app.database import get_db
 from app.dependencies import employer_required
 from app.models import EmployerProfile, Job, User
@@ -137,6 +138,9 @@ def update_employer_job(
 
     for field_name, field_value in job_data.model_dump().items():
         setattr(job, field_name, field_value)
+
+    # Nội dung tin đổi thì nhóm ngành đã lưu có thể không còn đúng.
+    industry_filter.delete_job_classification(job.id, database_session)
 
     database_session.commit()
     database_session.refresh(job)

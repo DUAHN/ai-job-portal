@@ -155,6 +155,18 @@ backend, xóa `backend/job_portal.db`, khởi động lại backend.
 - [ ] Đăng nhập bằng nhà tuyển dụng mở trang chi tiết việc làm: khối điểm phù hợp không hiện
 - [ ] Nhà tuyển dụng gọi thẳng `/candidate/job-recommendations` trên Swagger: nhận `403`
 
+## 12b. Lọc việc làm theo nhóm ngành
+
+Chuẩn bị: một nhà tuyển dụng đăng ít nhất 3 tin công nghệ thông tin và 2 tin
+ngành khác (ví dụ đầu bếp, kế toán), mỗi tin có mô tả vài câu.
+
+- [ ] Tải CV lập trình viên: khối gợi ý hiện dòng "Đang ưu tiên tin thuộc nhóm ngành ..." kèm số tin còn lại trên tổng số tin
+- [ ] Danh sách gợi ý chỉ gồm tin thuộc ngành trong dòng giải thích
+- [ ] Mở trực tiếp một tin đầu bếp: vẫn xem được điểm phù hợp; quay lại trang CV, tin đó không lọt vào danh sách gợi ý
+- [ ] Sửa một tin đầu bếp thành nội dung lập trình, bấm Làm mới gợi ý: tin đó xuất hiện trong danh sách
+- [ ] Tạm dừng bớt tin công nghệ thông tin cho tới khi còn dưới 3 tin, bấm Làm mới gợi ý: dòng giải thích báo đang hiện tin của mọi ngành
+- [ ] Tải CV ngành khác: dòng giải thích và danh sách gợi ý đổi theo
+
 ## 13. Giao diện
 
 - [ ] Thu cửa sổ xuống chiều rộng điện thoại: không có thanh cuộn ngang
