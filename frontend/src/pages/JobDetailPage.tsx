@@ -2,9 +2,15 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import JobMatchCard from '../components/JobMatchCard'
+import MatchExplanation from '../components/MatchExplanation'
 import { useAuth } from '../auth/useAuth'
 import { ApiError, apiFetch } from '../lib/api'
-import type { CandidateApplication, JobMatch, PublicJob } from '../types'
+import type {
+  CandidateApplication,
+  JobMatch,
+  JobMatchExplanation,
+  PublicJob,
+} from '../types'
 
 // Trang chi tiết một việc làm, kèm nút ứng tuyển cho ứng viên.
 function JobDetailPage() {
@@ -25,6 +31,14 @@ function JobDetailPage() {
   const [matchError, setMatchError] = useState('')
   const [needsCV, setNeedsCV] = useState(false)
   const [needsProfileForMatch, setNeedsProfileForMatch] = useState(false)
+
+  const [explanation, setExplanation] = useState<JobMatchExplanation | null>(
+    null,
+  )
+  const [isExplanationLoading, setIsExplanationLoading] = useState(false)
+  const [isRegeneratingExplanation, setIsRegeneratingExplanation] =
+    useState(false)
+  const [explanationError, setExplanationError] = useState('')
 
   const isCandidate = currentUser?.role === 'candidate'
 
@@ -164,6 +178,83 @@ function JobDetailPage() {
     }
   }, [isCandidate, jobId, token])
 
+  // Có điểm rồi mới lấy lời giải thích, để điểm hiện ngay không phải chờ AI.
+  // Điểm đã có lời giải thích lưu sẵn thì dùng luôn, không gọi thêm API.
+  // Chấm lại điểm sẽ chạy lại phần này.
+  useEffect(() => {
+    let isCancelled = false
+
+    async function loadExplanation() {
+      setExplanationError('')
+
+      if (!token || !jobId || !match) {
+        setExplanation(null)
+        return
+      }
+
+      if (match.explanation) {
+        setExplanation({
+          job_id: match.job_id,
+          status: 'ready',
+          explanation: match.explanation,
+          message: null,
+        })
+        return
+      }
+
+      setIsExplanationLoading(true)
+
+      try {
+        const data = await apiFetch<JobMatchExplanation>(
+          `/candidate/jobs/${jobId}/match/explanation`,
+          { token },
+        )
+
+        if (!isCancelled) {
+          setExplanation(data)
+        }
+      } catch {
+        if (!isCancelled) {
+          setExplanation(null)
+          setExplanationError('Không thể tải lời giải thích.')
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsExplanationLoading(false)
+        }
+      }
+    }
+
+    void loadExplanation()
+
+    return () => {
+      isCancelled = true
+    }
+  }, [jobId, match, token])
+
+  // Nhờ AI viết lại lời giải thích cho tin đang xem.
+  async function handleRegenerateExplanation() {
+    if (!token || !jobId || isRegeneratingExplanation) {
+      return
+    }
+
+    setIsRegeneratingExplanation(true)
+    setExplanationError('')
+
+    try {
+      const data = await apiFetch<JobMatchExplanation>(
+        `/candidate/jobs/${jobId}/match/explanation`,
+        { method: 'POST', token },
+      )
+
+      setExplanation(data)
+    } catch {
+      setExplanationError('Không thể tạo lại lời giải thích.')
+    } finally {
+      setIsRegeneratingExplanation(false)
+    }
+  }
+
   // Chấm lại điểm cho tin đang xem, dùng khi tin vừa được sửa nội dung.
   async function handleRerunMatch() {
     if (!token || !jobId || isRerunningMatch) {
@@ -288,6 +379,15 @@ function JobDetailPage() {
           needsCV={needsCV}
           needsProfile={needsProfileForMatch}
           onRerun={handleRerunMatch}
+          explanationSlot={
+            <MatchExplanation
+              explanation={explanation}
+              isLoading={isExplanationLoading}
+              isRegenerating={isRegeneratingExplanation}
+              errorMessage={explanationError}
+              onRegenerate={handleRegenerateExplanation}
+            />
+          }
         />
       )}
 

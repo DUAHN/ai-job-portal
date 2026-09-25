@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import SkillTagList from './SkillTagList'
@@ -18,6 +19,8 @@ type Props = {
   // Ứng viên chưa tạo hồ sơ nên chưa dùng được phần CV.
   needsProfile: boolean
   onRerun: () => void
+  // Khối lời giải thích bằng AI, hiện ngay dưới điểm số.
+  explanationSlot?: ReactNode
 }
 
 // Hiển thị mức độ phù hợp giữa CV của ứng viên và tin tuyển dụng đang xem.
@@ -29,6 +32,7 @@ function JobMatchCard({
   needsCV,
   needsProfile,
   onRerun,
+  explanationSlot,
 }: Props) {
   const display = match ? getScoreDisplay(match.overall_score) : null
 
@@ -108,6 +112,8 @@ function JobMatchCard({
               />
             </div>
           </div>
+
+          {explanationSlot}
 
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div className="rounded-lg bg-slate-50 p-3">
