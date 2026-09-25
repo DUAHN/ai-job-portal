@@ -13,6 +13,9 @@ os.environ.setdefault("MATCH_USE_EMBEDDING_MODEL", "0")
 # tạo một mô hình nhỏ trong thư mục tạm.
 os.environ.setdefault("INDUSTRY_CLASSIFIER_ENABLED", "0")
 
+# Kiểm thử không gọi LLM thật. Test nào cần thì bật lại và dùng LLM giả.
+os.environ.setdefault("LLM_ENABLED", "0")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -85,3 +88,14 @@ def reset_industry_classifier():
     industry_classifier.reset_classifier_cache()
     yield
     industry_classifier.reset_classifier_cache()
+
+
+# Chặn mọi lời gọi mạng tới LLM thật. Test cần LLM thì thay bằng hàm giả.
+@pytest.fixture(autouse=True)
+def block_real_llm(monkeypatch):
+    from app import llm_client
+
+    def fail_if_called(*_args, **_kwargs):
+        raise AssertionError("Kiểm thử không được gọi LLM thật")
+
+    monkeypatch.setattr(llm_client, "post_chat", fail_if_called)

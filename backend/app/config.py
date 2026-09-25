@@ -91,3 +91,35 @@ INDUSTRY_FILTER_TOP_LABELS = int(os.getenv("INDUSTRY_FILTER_TOP_LABELS", "2"))
 
 # Lọc xong còn ít tin hơn mức này thì bỏ lọc, chấm toàn bộ.
 INDUSTRY_FILTER_MIN_JOBS = int(os.getenv("INDUSTRY_FILTER_MIN_JOBS", "3"))
+
+
+# ---- LLM sinh lời giải thích cho điểm phù hợp ----
+
+# Gọi LLM theo chuẩn OpenAI (chat completions). Gemini, OpenAI và Ollama đều
+# hỗ trợ chuẩn này, nên đổi dịch vụ chỉ cần sửa backend/.env.
+# Để trống LLM_API_KEY thì hệ thống vẫn chạy, chỉ là chưa có lời giải thích.
+LLM_API_KEY = os.getenv("LLM_API_KEY", "").strip()
+
+LLM_BASE_URL = os.getenv(
+    "LLM_BASE_URL",
+    "https://generativelanguage.googleapis.com/v1beta/openai",
+).strip().rstrip("/")
+
+LLM_MODEL = os.getenv("LLM_MODEL", "gemini-3.5-flash-lite").strip()
+
+# Đặt LLM_ENABLED=0 để tắt hẳn phần lời giải thích. Kiểm thử tắt mặc định.
+LLM_ENABLED = os.getenv(
+    "LLM_ENABLED",
+    "1",
+).strip().lower() not in {"0", "false", "no"}
+
+# Thời gian chờ tối đa cho một lần gọi, quá thì bỏ qua và báo chưa có.
+LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT_SECONDS", "30"))
+
+# Giới hạn độ dài câu trả lời. Để dư vì một số mô hình tính cả phần suy luận.
+LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "1024"))
+
+LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.3"))
+
+# Mức suy luận (low, medium, high...). Để trống thì không gửi tham số này.
+LLM_REASONING_EFFORT = os.getenv("LLM_REASONING_EFFORT", "").strip()

@@ -97,6 +97,19 @@ def find_saved_match(
     )
 
 
+# Kết quả chấm mới có khác kết quả đang lưu không.
+def result_changed(match: JobMatch, result: dict[str, object]) -> bool:
+    return any(
+        (
+            match.semantic_score != result["semantic_score"],
+            match.skill_score != result["skill_score"],
+            match.overall_score != result["overall_score"],
+            list(match.matched_skills or []) != list(result["matched_skills"]),
+            list(match.missing_skills or []) != list(result["missing_skills"]),
+        )
+    )
+
+
 # Ghi kết quả chấm điểm của một cặp CV và tin.
 # Mỗi cặp chỉ giữ một kết quả mới nhất nên bản cũ được ghi đè.
 def save_match(
@@ -110,6 +123,9 @@ def save_match(
     if match is None:
         match = JobMatch(cv_id=cv_id, job_id=job_id)
         database_session.add(match)
+    elif result_changed(match, result):
+        # Điểm đã đổi thì lời giải thích cũ không còn đúng, xóa để sinh lại.
+        match.explanation = None
 
     match.semantic_score = result["semantic_score"]
     match.skill_score = result["skill_score"]

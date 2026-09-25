@@ -67,3 +67,15 @@ Từ thư mục `backend`:
 | PUBLIC-RELATIONS | Quan hệ công chúng |
 | SALES | Bán hàng |
 | TEACHER | Giáo dục |
+
+## Đánh giá lời giải thích bằng LLM
+
+Script `ml/evaluate_explanations.py` ghi kết quả vào `backend/data/explanation_eval/`
+(không commit):
+
+- `results.json`: lời giải thích và kết quả kiểm tra tự động của từng ca.
+- `review.csv`: bảng để chấm tay ba cột `dung_du_lieu`, `huu_ich`, `de_hieu`
+  theo thang 1–5.
+
+Dữ liệu đầu vào là các ca tổng hợp trong `backend/ml/explanation_cases.json`,
+không cần tải thêm gì.

@@ -195,11 +195,21 @@ export type JobMatch = {
   overall_score: number
   matched_skills: string[]
   missing_skills: string[]
-  // Lời giải thích do LLM sinh ra, chưa dùng ở giai đoạn này.
+  // Lời giải thích do LLM sinh ra, null khi chưa sinh hoặc điểm vừa đổi.
   explanation: string | null
   // Tên cách tính đã dùng, ví dụ tên mô hình sinh vector.
   model_name: string | null
   created_at: string
+}
+
+// Lời giải thích bằng AI cho điểm phù hợp với một tin tuyển dụng.
+// ready: đã có lời giải thích. unavailable: backend chưa bật AI.
+// failed: AI đang lỗi, có thể thử lại sau.
+export type JobMatchExplanation = {
+  job_id: number
+  status: 'ready' | 'unavailable' | 'failed'
+  explanation: string | null
+  message: string | null
 }
 
 // Một việc làm được gợi ý cho ứng viên, kèm điểm phù hợp với CV hiện tại.
