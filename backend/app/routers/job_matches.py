@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import industry_filter, match_service
+from app import explanation_service, industry_filter, match_service
 from app.database import get_db
 from app.dependencies import candidate_required
 from app.industry_labels import label_display_name
@@ -12,6 +12,7 @@ from app.models import CV, CandidateProfile, Job, JobMatch, User
 from app.schemas import (
     IndustryFilterResponse,
     IndustryLabelResponse,
+    JobMatchExplanationResponse,
     JobMatchResponse,
     JobRecommendationListResponse,
     JobRecommendationResponse,
@@ -215,6 +216,87 @@ def rerun_job_match(
     database_session.refresh(match)
 
     return match
+
+
+# Lấy kết quả so khớp đã lưu của một cặp CV và tin, chưa có thì chấm ngay.
+def get_or_run_match(cv: CV, job: Job, database_session: Session) -> JobMatch:
+    saved_match = match_service.find_saved_match(
+        cv.id,
+        job.id,
+        database_session,
+    )
+
+    if saved_match:
+        return saved_match
+
+    return match_service.run_match(cv, job, database_session)
+
+
+# Sinh hoặc đọc lời giải thích, lưu lại rồi chuyển thành dữ liệu trả về.
+def build_explanation_response(
+    job_id: int,
+    current_user: User,
+    database_session: Session,
+    force: bool,
+) -> JobMatchExplanationResponse:
+    cv = get_own_cv(current_user, database_session)
+    job = get_open_job(job_id, database_session)
+    match = get_or_run_match(cv, job, database_session)
+
+    result = explanation_service.get_or_create_explanation(
+        cv,
+        job,
+        match,
+        database_session,
+        force=force,
+    )
+
+    database_session.commit()
+
+    return JobMatchExplanationResponse(
+        job_id=job.id,
+        status=result.status,
+        explanation=result.explanation,
+        message=result.message,
+    )
+
+
+# Lời giải thích bằng LLM cho điểm phù hợp với một tin.
+# Đã có thì trả về bản đã lưu, chưa có thì sinh mới và lưu lại.
+# Thiếu key hoặc LLM lỗi vẫn trả 200 kèm trạng thái để giao diện báo nhẹ.
+@router.get(
+    "/jobs/{job_id}/match/explanation",
+    response_model=JobMatchExplanationResponse,
+)
+def read_job_match_explanation(
+    job_id: int,
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+) -> JobMatchExplanationResponse:
+    return build_explanation_response(
+        job_id,
+        current_user,
+        database_session,
+        force=False,
+    )
+
+
+# Sinh lại lời giải thích, dùng khi ứng viên bấm "Tạo lại".
+@router.post(
+    "/jobs/{job_id}/match/explanation",
+    response_model=JobMatchExplanationResponse,
+)
+def rerun_job_match_explanation(
+    job_id: int,
+    current_user: Annotated[User, Depends(candidate_required)],
+    database_session: Annotated[Session, Depends(get_db)],
+) -> JobMatchExplanationResponse:
+    return build_explanation_response(
+        job_id,
+        current_user,
+        database_session,
+        force=True,
+    )
 
 
 # Các việc làm phù hợp nhất với CV hiện tại, sắp theo điểm giảm dần.

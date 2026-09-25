@@ -427,13 +427,28 @@ class JobMatchResponse(BaseModel):
     matched_skills: list[str]
     missing_skills: list[str]
 
-    # Lời giải thích do LLM sinh ra, chưa dùng ở giai đoạn này.
+    # Lời giải thích do LLM sinh ra. None khi chưa sinh hoặc điểm vừa đổi.
     explanation: str | None
 
     # Tên cách tính đã dùng, ví dụ tên mô hình sinh vector.
     model_name: str | None
 
     created_at: datetime
+
+
+# Lời giải thích bằng LLM cho điểm phù hợp giữa CV và một tin tuyển dụng.
+class JobMatchExplanationResponse(BaseModel):
+    job_id: int
+
+    # ready: đã có lời giải thích.
+    # unavailable: chưa cấu hình LLM trong backend/.env.
+    # failed: gọi LLM lỗi, có thể thử lại sau.
+    status: str
+
+    explanation: str | None
+
+    # Thông báo ngắn cho giao diện khi chưa có lời giải thích.
+    message: str | None = None
 
 
 # Một việc làm được gợi ý cho ứng viên, kèm điểm phù hợp với CV hiện tại.
