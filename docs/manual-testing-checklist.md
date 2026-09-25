@@ -167,6 +167,21 @@ ngành khác (ví dụ đầu bếp, kế toán), mỗi tin có mô tả vài c�
 - [ ] Tạm dừng bớt tin công nghệ thông tin cho tới khi còn dưới 3 tin, bấm Làm mới gợi ý: dòng giải thích báo đang hiện tin của mọi ngành
 - [ ] Tải CV ngành khác: dòng giải thích và danh sách gợi ý đổi theo
 
+## 12c. Lời giải thích bằng AI
+
+Chuẩn bị: điền `LLM_API_KEY` trong `backend/.env` rồi khởi động lại backend.
+
+- [ ] Mở trang chi tiết một tin: điểm hiện trước, sau vài giây khối "Vì sao có mức phù hợp này" hiện 3 đến 5 câu tiếng Việt
+- [ ] Lời giải thích chỉ nhắc kỹ năng có trong hai danh sách đã có và còn thiếu, không nêu số điểm khác
+- [ ] Lời giải thích không chứa họ tên, email, số điện thoại của ứng viên
+- [ ] Tải lại trang (F5): lời giải thích hiện ngay, không phải chờ
+- [ ] Bấm Tạo lại: hiện "Đang viết lại...", sau đó nội dung được viết mới
+- [ ] Bấm Chấm lại khi tin không đổi: lời giải thích giữ nguyên
+- [ ] Nhà tuyển dụng sửa yêu cầu của tin, ứng viên bấm Chấm lại: điểm đổi và lời giải thích được viết lại
+- [ ] Xóa `LLM_API_KEY`, khởi động lại backend, mở một tin chưa từng xem: khối báo chức năng chưa được bật, không có nút Tạo lại, điểm vẫn hiện bình thường
+- [ ] Điền key sai, mở một tin chưa từng xem: khối báo chưa tạo được lời giải thích, điểm vẫn hiện bình thường. Điền lại key đúng sau khi thử
+- [ ] Nhà tuyển dụng gọi thẳng `/candidate/jobs/{job_id}/match/explanation` trên Swagger: nhận `403`
+
 ## 13. Giao diện
 
 - [ ] Thu cửa sổ xuống chiều rộng điện thoại: không có thanh cuộn ngang

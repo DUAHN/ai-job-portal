@@ -15,7 +15,7 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-Toàn bộ 289 kiểm thử backend phải pass, lint không báo lỗi và build thành công
+Toàn bộ 348 kiểm thử backend phải pass, lint không báo lỗi và build thành công
 trước khi commit.
 
 ## Cách tổ chức
@@ -29,6 +29,10 @@ Kiểm thử không tải mô hình ngôn ngữ: `conftest.py` đặt biến mô
 cách tính dự phòng `tfidf-cosine-v1`. Nhờ vậy kiểm thử chạy nhanh và không cần
 mạng.
 
+Kiểm thử cũng không gọi LLM thật: `conftest.py` đặt `LLM_ENABLED=0`, và fixture
+`block_real_llm` thay hàm gửi yêu cầu bằng hàm báo lỗi, nên test nào lỡ gọi mạng
+sẽ thất bại ngay. Test cần LLM dùng `tests/llm_fakes.py`.
+
 File CV trong kiểm thử cũng vậy: fixture `cv_upload_dir` trong `conftest.py` tự
 động trỏ thư mục lưu CV sang thư mục tạm của pytest, nên không kiểm thử nào ghi
 vào `backend/uploads/`.
@@ -37,6 +41,7 @@ vào `backend/uploads/`.
 |---|---|
 | `tests/conftest.py` | Fixture `client` và `session_factory` dùng chung, pytest tự nạp |
 | `tests/industry_fakes.py` | Hàm sinh vector giả và mô hình phân loại ngành nhỏ dùng trong kiểm thử |
+| `tests/llm_fakes.py` | LLM giả: bật cấu hình giả, ghi lại nội dung đã gửi và trả câu trả lời định sẵn |
 | `tests/helpers.py` | Các hàm dựng dữ liệu: tạo tài khoản, hồ sơ, tin tuyển dụng, đơn ứng tuyển, và tạo file PDF giả |
 
 ## Phạm vi
@@ -64,6 +69,10 @@ vào `backend/uploads/`.
 | `test_industry_training.py` | 19 | Chia CV thành đoạn và giới hạn số đoạn; trung bình và chuẩn hóa vector; sinh vector giữ đúng thứ tự, gửi một lần cho mô hình, trả `None` khi mô hình lỗi; chế độ dự phòng không có mô hình embedding; số phần kiểm định chéo; top-k accuracy; cả bốn cấu hình học được và đánh giá đủ 24 ngành; liệt kê cặp nhầm lẫn; bảng ngưỡng độ tin cậy; chỉ chọn cấu hình embedding; viết tắt nhãn; script huấn luyện khi thiếu dữ liệu, khi đủ dữ liệu (lưu mô hình, dự đoán lại được, tài liệu không chứa nội dung CV, dùng lại vector đã lưu) và khi không có mô hình embedding |
 | `test_cv_classification.py` | 23 | Dự đoán ngành, độ tin cậy và ba ngành cao nhất; giữ thứ tự và bỏ qua CV quá ngắn; tắt bằng cấu hình; thiếu file, file hỏng, file khác phiên bản, khác mô hình embedding hoặc cách chia đoạn; không có mô hình embedding; mô hình embedding lỗi; tải CV lên là có nhóm ngành; tải CV mới thay kết quả; xóa CV xóa kết quả; phân loại lại không tạo thêm bản ghi; trích xuất lại giữ kết quả; không có mô hình vẫn tải CV được; lỗi phân loại không làm hỏng việc tải CV; CV không có chữ; chưa có CV, chưa có hồ sơ; sai vai trò; chưa đăng nhập; mỗi ứng viên chỉ thấy kết quả của mình |
 | `test_industry_filter.py` | 13 | Không có mô hình thì không lọc; độ tin cậy thấp không lọc; lọc xong còn quá ít tin thì bỏ lọc; chỉ tin cùng ngành được chấm và đề xuất; tin quá ít chữ vẫn được giữ; làm mới gợi ý vẫn lọc; tin khác ngành đã mở xem riêng không lọt vào đề xuất; CV ngành khác đổi danh sách; nhóm ngành của tin được dùng lại; sửa tin thì phân loại lại; mô hình mới thì phân loại lại; mô hình không dùng được thì không lọc; quy tắc so top-2 |
+| `test_llm_client.py` | 13 | Mặc định chưa cấu hình; thiếu key; chưa cấu hình thì không gọi mạng; gửi đúng địa chỉ, key, mô hình; chỉ gửi mức suy luận khi được cấu hình; câu trả lời sai dạng hoặc rỗng; hết giờ, mất kết nối, lỗi HTTP 429 và 401 đều thành `LLMError` |
+| `test_match_explanation.py` | 12 | Mức phù hợp cùng ngưỡng với giao diện; xóa họ tên có dấu và không dấu; bỏ qua giá trị quá ngắn; bỏ email, số điện thoại, link và cắt độ dài; chỉ lấy vị trí và bằng cấp; bỏ mục trùng; câu lệnh chứa điểm, kỹ năng, ngành; ghi rõ khi thiếu dữ liệu; bỏ markdown và gạch đầu dòng; câu trả lời quá ngắn hoặc quá dài; lọc thông tin cá nhân lọt vào câu trả lời |
+| `test_match_explanation_api.py` | 13 | Chưa cấu hình LLM vẫn trả `200`; sinh và lưu vào `job_matches`; lần sau không gọi LLM nữa; tạo lại ghi đè; không gửi họ tên, email, số điện thoại, tên công ty; LLM lỗi hoặc lỗi bất ngờ vẫn xem được điểm; tạo lại lỗi vẫn giữ bản cũ; chưa chấm thì chấm trước; điểm đổi thì xóa, điểm giữ nguyên thì giữ lời giải thích; sai vai trò; tin không tồn tại |
+| `test_explanation_eval.py` | 21 | Đếm câu; nhận tiếng Việt; phát hiện kỹ năng ngoài dữ liệu, số điểm sai, thông tin cá nhân; nhận tên tiếng Việt của kỹ năng; bộ 20 ca hợp lệ và câu lệnh đã ẩn thông tin cá nhân; chạy đánh giá bằng LLM giả; thử lại khi lỗi; ghi và đọc bảng chấm tay kể cả file Excel lưu bằng dấu chấm phẩy và bảng mã Windows; báo cáo đủ các phần; không ghi đè bảng đã chấm tay |
 | `test_validation.py` | 9 | Mật khẩu ngắn; trường bắt buộc chỉ có khoảng trắng; cắt khoảng trắng thừa; định dạng số điện thoại đúng và sai; website thiếu giao thức; ba trường của tin tuyển dụng |
 
 ## Nguyên tắc khi thêm kiểm thử
@@ -82,3 +91,5 @@ vào `backend/uploads/`.
 - Kiểm thử không nạp `backend/models/industry_classifier.joblib`: `conftest.py`
   đặt `INDUSTRY_CLASSIFIER_ENABLED=0`. Test cần mô hình dùng
   `tests/industry_fakes.py` để huấn luyện một mô hình nhỏ trong thư mục tạm.
+- Kiểm thử không gọi LLM thật và không cần API key: dùng `install_fake_llm` trong
+  `tests/llm_fakes.py`.

@@ -1,8 +1,8 @@
 # Chức năng và API
 
 Tài liệu này mô tả phần web nền tảng, phần CV, phần trích xuất thông tin từ CV và
-phần so khớp ngữ nghĩa kèm đề xuất việc làm đã hoàn thiện. Phần LLM sinh lời giải
-thích chưa triển khai.
+phần so khớp ngữ nghĩa kèm đề xuất việc làm, phần phân loại nhóm ngành và phần LLM
+sinh lời giải thích cho điểm phù hợp đã hoàn thiện.
 
 ## 1. Chức năng theo vai trò
 
@@ -25,6 +25,7 @@ thích chưa triển khai.
   tắt; yêu cầu trích xuất lại.
 - Xem mức độ phù hợp giữa CV của mình và một tin tuyển dụng, gồm điểm tổng, hai
   điểm thành phần, kỹ năng đã có và kỹ năng còn thiếu; yêu cầu chấm lại.
+- Đọc lời giải thích bằng AI cho điểm phù hợp của một tin; yêu cầu viết lại.
 - Xem danh sách việc làm phù hợp nhất với CV hiện tại, xếp theo điểm giảm dần;
   yêu cầu làm mới danh sách.
 
@@ -53,6 +54,7 @@ thích chưa triển khai.
 | Tải lên và quản lý CV | Không | Có | Không | Không |
 | Xem và chạy lại trích xuất thông tin CV | Không | Có | Không | Không |
 | Xem điểm phù hợp với tin tuyển dụng | Không | Có | Không | Không |
+| Xem lời giải thích bằng AI cho điểm phù hợp | Không | Có | Không | Không |
 | Xem danh sách việc làm được đề xuất | Không | Có | Không | Không |
 | Xem ứng viên của tin mình đăng | Không | Không | Có | Không |
 | Đổi trạng thái đơn ứng tuyển | Không | Không | Có | Không |
@@ -154,6 +156,8 @@ tuyển. `GET /job-options` trả về toàn bộ danh sách cố định để 
 |---|---|---|
 | `GET` | `/candidate/jobs/{job_id}/match` | Ứng viên, chỉ CV của mình. Có kết quả lưu thì trả về ngay |
 | `POST` | `/candidate/jobs/{job_id}/match` | Ứng viên, chỉ CV của mình. Chấm lại, đè kết quả cũ |
+| `GET` | `/candidate/jobs/{job_id}/match/explanation` | Ứng viên, chỉ CV của mình. Lời giải thích đã lưu, chưa có thì sinh bằng LLM |
+| `POST` | `/candidate/jobs/{job_id}/match/explanation` | Ứng viên, chỉ CV của mình. Nhờ LLM viết lại lời giải thích |
 | `GET` | `/candidate/job-recommendations` | Ứng viên, chỉ CV của mình. Danh sách việc làm phù hợp |
 | `POST` | `/candidate/job-recommendations` | Ứng viên, chỉ CV của mình. Chấm lại các tin đang tuyển sau khi lọc theo nhóm ngành |
 
@@ -291,7 +295,7 @@ Hệ thống chấm mức độ phù hợp giữa CV của ứng viên và tin t
 | `overall_score` | Điểm tổng hợp, mặc định 60% ngữ nghĩa cộng 40% kỹ năng |
 | `matched_skills` | Kỹ năng tin yêu cầu và CV đã có |
 | `missing_skills` | Kỹ năng tin yêu cầu nhưng CV chưa thể hiện |
-| `explanation` | Lời giải thích, dành cho giai đoạn LLM, hiện luôn rỗng |
+| `explanation` | Lời giải thích do LLM viết, rỗng khi chưa sinh hoặc điểm vừa đổi |
 | `model_name` | Tên cách tính đã dùng, ví dụ tên mô hình sinh vector |
 
 Điểm được chấm ở ba thời điểm: khi ứng viên tải CV lên thì chấm với toàn bộ tin
@@ -318,6 +322,23 @@ sửa tin. Danh sách đề xuất trả thêm trường `industry_filter`:
 | `total_jobs`, `kept_jobs` | Số tin đang tuyển được xét và số tin còn lại sau khi lọc |
 
 Cách tính, mô hình đang dùng và giới hạn xem `docs/semantic-matching.md`.
+
+## 8b. Lời giải thích bằng LLM
+
+Khi ứng viên mở trang chi tiết một tin, hệ thống nhờ LLM viết 3 đến 5 câu tiếng
+Việt giải thích điểm phù hợp và lưu vào cột `explanation`. LLM chỉ giải thích,
+không chấm lại điểm, và chỉ nhận dữ liệu đã ẩn thông tin cá nhân.
+
+API lời giải thích luôn trả `200` với trường `status`:
+
+| Giá trị | Ý nghĩa |
+|---|---|
+| `ready` | Đã có lời giải thích trong trường `explanation` |
+| `unavailable` | Chưa cấu hình `LLM_API_KEY` trong `backend/.env` |
+| `failed` | Gọi LLM lỗi hoặc câu trả lời không dùng được; có thể thử lại |
+
+Chấm lại mà điểm hoặc kỹ năng thay đổi thì lời giải thích cũ bị xóa để sinh lại.
+Chi tiết xem `docs/llm-explanation.md`.
 
 ## 9. Giá trị cố định khi đăng tin
 

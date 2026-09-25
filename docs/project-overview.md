@@ -167,8 +167,14 @@ Chi tiết xem `docs/semantic-matching.md`.
 Phần phân loại nhóm ngành đã hoàn thiện: mô hình tự huấn luyện trên bộ Resume
 Dataset công khai (Sentence Transformers làm đầu vào, Logistic Regression hoặc
 SVM làm bộ phân loại), dự đoán nhóm ngành khi tải CV lên, lưu vào bảng
-`cv_classifications` và dùng để lọc trước tin tuyển dụng khi đề xuất việc làm. Chi tiết xem `docs/industry-classification.md`. Sau đó mới
-tới LLM sinh lời giải thích cho cột `explanation`.
+`cv_classifications` và dùng để lọc trước tin tuyển dụng khi đề xuất việc làm. Chi tiết xem `docs/industry-classification.md`.
+
+Phần lời giải thích bằng LLM đã hoàn thiện: khi ứng viên mở một tin, hệ thống gửi
+điểm số, kỹ năng khớp và còn thiếu, nhóm ngành, tóm tắt CV đã ẩn thông tin cá nhân
+cùng yêu cầu của tin cho LLM (mặc định Google Gemini qua API), nhận về 3 đến 5 câu
+tiếng Việt và lưu vào cột `explanation` của bảng `job_matches`. LLM chỉ giải
+thích, không chấm lại điểm. Chất lượng lời giải thích được đánh giá tự động và
+thủ công trên 20 ca tổng hợp. Chi tiết xem `docs/llm-explanation.md`.
 
 Chưa thực hiện:
 

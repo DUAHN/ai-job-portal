@@ -3,13 +3,13 @@
 Hệ thống đánh giá CV và đề xuất công việc phù hợp cho ứng viên, sử dụng mô hình
 ngôn ngữ lớn và xử lý ngôn ngữ tự nhiên.
 
-Kho mã này gồm phần web nền tảng, phần CV và phần trích xuất thông tin có cấu
-trúc từ CV. Các chức năng còn lại (so khớp ngữ nghĩa, đề xuất việc làm, LLM) sẽ
-được xây dựng ở giai đoạn sau, trên đúng nền tảng này.
+Kho mã này gồm phần web nền tảng, phần CV, trích xuất thông tin từ CV, so khớp
+ngữ nghĩa và đề xuất việc làm, phân loại nhóm ngành của CV bằng mô hình tự huấn
+luyện, và lời giải thích điểm phù hợp do LLM viết.
 
 ## Trạng thái hiện tại
 
-Phần web cơ bản, phần CV và phần trích xuất thông tin đã hoàn thiện:
+Các phần sau đã hoàn thiện:
 
 - Đăng ký, đăng nhập, đăng xuất bằng JWT; mật khẩu băm bằng Argon2.
 - Ba vai trò: ứng viên, nhà tuyển dụng, quản trị viên.
@@ -27,9 +27,14 @@ Phần web cơ bản, phần CV và phần trích xuất thông tin đã hoàn t
 - Hệ thống tách kỹ năng, học vấn, kinh nghiệm và tóm tắt từ văn bản CV, lưu vào
   bảng `cv_extractions` kèm tên phương pháp đang dùng.
 - Ứng viên xem kết quả trích xuất trên trang CV và yêu cầu trích xuất lại.
+- So khớp ngữ nghĩa giữa CV và tin tuyển dụng bằng Sentence Transformers, điểm
+  tổng hợp 60% ngữ nghĩa và 40% kỹ năng, danh sách việc làm đề xuất.
+- Phân loại nhóm ngành của CV bằng mô hình tự huấn luyện, dùng để lọc tin trước
+  khi đề xuất.
+- LLM viết lời giải thích bằng tiếng Việt cho điểm phù hợp, hiển thị trên trang
+  chi tiết việc làm; không gửi thông tin cá nhân của ứng viên cho LLM.
 
-Chưa thực hiện: LLM, OCR, so khớp ngữ nghĩa, đề xuất việc làm, Docker, CI/CD,
-triển khai online.
+Chưa thực hiện: OCR, Docker, CI/CD, Kubernetes, cloud, triển khai online.
 
 ## Công nghệ
 
@@ -39,6 +44,7 @@ triển khai online.
 | Backend | Python, FastAPI, SQLAlchemy |
 | Database | SQLite |
 | Xác thực | Argon2, JWT |
+| AI | Sentence Transformers, scikit-learn, LLM qua API (mặc định Google Gemini) |
 | Kiểm thử | pytest |
 
 ## Cấu trúc thư mục
@@ -54,7 +60,7 @@ backend/
     schemas.py         Kiểu dữ liệu vào ra và quy tắc kiểm tra
     job_options.py     Danh sách địa điểm và loại hình cố định
     routers/           Các nhóm API
-  ml/                  Script chuẩn bị dữ liệu và huấn luyện mô hình phân loại ngành
+  ml/                  Script huấn luyện mô hình phân loại ngành và đánh giá lời giải thích
   data/                Dữ liệu huấn luyện, không commit (xem data/README.md)
   models/              Mô hình phân loại ngành đã huấn luyện
   tests/               Kiểm thử tự động
@@ -169,6 +175,12 @@ Danh sách kiểm thử thủ công nằm ở `docs/manual-testing-checklist.md`
 | `ALGORITHM` | `HS256` | Thuật toán ký JWT |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Thời hạn token |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Các địa chỉ frontend được phép gọi API |
+| `LLM_API_KEY` | rỗng | Khóa API của LLM. Để trống thì hệ thống vẫn chạy, chỉ chưa có lời giải thích |
+| `LLM_BASE_URL` | Gemini | Địa chỉ dịch vụ LLM theo chuẩn OpenAI |
+| `LLM_MODEL` | `gemini-3.5-flash-lite` | Tên mô hình LLM |
+
+Các biến còn lại của phần so khớp, phân loại ngành và LLM xem `backend/.env.example`
+và `docs/llm-explanation.md`.
 
 `frontend\.env.local`:
 
@@ -183,7 +195,9 @@ Danh sách kiểm thử thủ công nằm ở `docs/manual-testing-checklist.md`
 - `frontend\.env.local`
 - File CV thật và mọi dữ liệu cá nhân của ứng viên
 - Thư mục `uploads/`
-- Dữ liệu trong `backend/data/` (bộ Kaggle và CV tiếng Việt tự thu)
+- Dữ liệu trong `backend/data/` (bộ Kaggle, CV tiếng Việt tự thu, kết quả chấm
+  tay lời giải thích)
+- API key của LLM
 
 Các mục trên đã được khai báo trong `.gitignore`.
 
@@ -192,11 +206,13 @@ Các mục trên đã được khai báo trong `.gitignore`.
 | File | Nội dung |
 |---|---|
 | `docs/project-scope.md` | Phạm vi đề tài |
-| `docs/project-overview.md` | Tổng quan mục tiêu, vai trò và quy trình AI dự kiến |
+| `docs/project-overview.md` | Tổng quan mục tiêu, vai trò và quy trình AI |
 | `docs/features-and-api.md` | Chức năng, ma trận phân quyền và danh sách API |
 | `docs/cv-extraction.md` | Cách trích xuất thông tin từ CV, giới hạn và hướng nâng cấp |
 | `docs/semantic-matching.md` | So khớp ngữ nghĩa giữa CV và tin tuyển dụng |
 | `docs/industry-classification.md` | Dữ liệu và mô hình phân loại nhóm ngành của CV |
 | `docs/industry-classification-results.md` | Kết quả huấn luyện và so sánh các cấu hình, do script tạo |
+| `docs/llm-explanation.md` | Lời giải thích điểm phù hợp bằng LLM: dữ liệu gửi đi, cách lưu, cách đánh giá |
+| `docs/llm-explanation-results.md` | Kết quả đánh giá lời giải thích, do script tạo |
 | `docs/testing.md` | Cách chạy và phạm vi kiểm thử tự động |
 | `docs/manual-testing-checklist.md` | Danh sách kiểm tra thủ công trên trình duyệt |

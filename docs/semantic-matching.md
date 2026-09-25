@@ -149,7 +149,7 @@ tài khoản đang đăng nhập, không nhận `cv_id` từ người gọi.
   hiện có trọng số như nhau.
 - Số năm kinh nghiệm, mức lương và địa điểm chưa được đưa vào điểm.
 - Tỉ lệ 60/40 do chọn tay, chưa dựa trên dữ liệu gán nhãn.
-- Cột `explanation` vẫn để trống, phần lời giải thích dành cho LLM.
+- Cột `explanation` do LLM viết khi ứng viên mở một tin, xem `docs/llm-explanation.md`.
 - Mỗi lần chấm giới hạn 100 tin, chưa phù hợp khi hệ thống có rất nhiều tin.
 
 ## 8. Hướng nâng cấp
@@ -162,6 +162,7 @@ Thứ tự dự kiến:
 
 1. Đã làm: mô hình phân loại nhóm ngành cho CV, dùng để lọc trước khi chấm
    điểm ngữ nghĩa (`app/industry_filter.py`).
-2. LLM sinh lời giải thích cho từng kết quả, ghi vào cột `explanation`.
+2. Đã làm: LLM sinh lời giải thích cho từng kết quả, ghi vào cột `explanation`
+   (`docs/llm-explanation.md`).
 3. Học trọng số kết hợp `semantic_score` và `skill_score` từ dữ liệu gán nhãn,
    thay cho tỉ lệ 60/40 chọn tay.
