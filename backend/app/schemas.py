@@ -494,8 +494,12 @@ class IndustryFilterResponse(BaseModel):
     kept_jobs: int
 
 
-# Danh sách việc làm gợi ý, sắp theo điểm phù hợp giảm dần.
+# Một trang của danh sách việc làm gợi ý, sắp theo điểm phù hợp giảm dần.
+# total là tổng số tin gợi ý (đã chấm, còn đang tuyển, qua bộ lọc ngành).
 class JobRecommendationListResponse(BaseModel):
     items: list[JobRecommendationResponse]
     total: int
+    page: int = 1
+    page_size: int = 10
+    total_pages: int = 1
     industry_filter: IndustryFilterResponse | None = None

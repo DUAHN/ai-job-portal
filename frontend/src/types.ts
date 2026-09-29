@@ -240,9 +240,13 @@ export type IndustryFilter = {
   kept_jobs: number
 }
 
-// Danh sách việc làm gợi ý, sắp theo điểm phù hợp giảm dần.
+// Một trang của danh sách việc làm gợi ý, sắp theo điểm phù hợp giảm dần.
+// total là tổng số tin gợi ý, không phải số tin trong trang.
 export type JobRecommendationList = {
   items: JobRecommendation[]
   total: number
+  page: number
+  page_size: number
+  total_pages: number
   industry_filter: IndustryFilter | null
 }

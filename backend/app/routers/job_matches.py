@@ -1,3 +1,4 @@
+import math
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -131,12 +132,13 @@ def create_filter_response(
     )
 
 
-# Đọc danh sách gợi ý đã lưu và chuyển thành dữ liệu trả về.
+# Đọc một trang của danh sách gợi ý đã lưu và chuyển thành dữ liệu trả về.
 # Danh sách chỉ gồm các tin qua được bộ lọc nhóm ngành, nếu bộ lọc bật.
 def build_recommendation_list(
     cv: CV,
     database_session: Session,
-    limit: int,
+    page: int,
+    page_size: int,
 ) -> JobRecommendationListResponse:
     filter_result = match_service.get_filtered_open_jobs(cv, database_session)
 
@@ -146,11 +148,18 @@ def build_recommendation_list(
         else None
     )
 
+    total = match_service.count_recommendations(
+        cv,
+        database_session,
+        allowed_job_ids,
+    )
+
     rows = match_service.get_recommendations(
         cv,
         database_session,
-        limit,
+        page_size,
         allowed_job_ids,
+        offset=(page - 1) * page_size,
     )
 
     items = [
@@ -160,9 +169,25 @@ def build_recommendation_list(
 
     return JobRecommendationListResponse(
         items=items,
-        total=len(items),
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=max(1, math.ceil(total / page_size)),
         industry_filter=create_filter_response(filter_result),
     )
+
+
+# Tham số phân trang chung của hai API gợi ý. limit là tên cũ của page_size,
+# vẫn nhận để không làm hỏng chỗ đang dùng.
+PageQuery = Annotated[int, Query(ge=1)]
+PageSizeQuery = Annotated[
+    int,
+    Query(ge=1, le=match_service.MAX_RECOMMENDATION_LIMIT),
+]
+LimitQuery = Annotated[
+    int | None,
+    Query(ge=1, le=match_service.MAX_RECOMMENDATION_LIMIT),
+]
 
 
 # Xem điểm phù hợp giữa CV của mình và một tin tuyển dụng.
@@ -310,25 +335,27 @@ def rerun_job_match_explanation(
 def read_job_recommendations(
     current_user: Annotated[User, Depends(candidate_required)],
     database_session: Annotated[Session, Depends(get_db)],
-    limit: Annotated[
-        int,
-        Query(ge=1, le=match_service.MAX_RECOMMENDATION_LIMIT),
-    ] = match_service.DEFAULT_RECOMMENDATION_LIMIT,
+    page: PageQuery = 1,
+    page_size: PageSizeQuery = match_service.DEFAULT_RECOMMENDATION_LIMIT,
+    limit: LimitQuery = None,
 ) -> JobRecommendationListResponse:
     cv = get_own_cv(current_user, database_session)
+    size = limit or page_size
 
-    result = build_recommendation_list(cv, database_session, limit)
+    result = build_recommendation_list(cv, database_session, page, size)
 
     # Bộ lọc có thể vừa phân loại thêm tin mới, cần lưu lại.
     database_session.commit()
 
-    if result.items:
+    # Xét theo tổng chứ không theo trang hiện tại, để mở một trang vượt quá
+    # số trang không làm hệ thống chấm lại.
+    if result.total:
         return result
 
     match_service.run_matches_for_open_jobs(cv, database_session)
     database_session.commit()
 
-    return build_recommendation_list(cv, database_session, limit)
+    return build_recommendation_list(cv, database_session, page, size)
 
 
 # Chấm lại toàn bộ tin đang tuyển với CV hiện tại rồi trả về danh sách mới.
@@ -340,14 +367,13 @@ def read_job_recommendations(
 def rerun_job_recommendations(
     current_user: Annotated[User, Depends(candidate_required)],
     database_session: Annotated[Session, Depends(get_db)],
-    limit: Annotated[
-        int,
-        Query(ge=1, le=match_service.MAX_RECOMMENDATION_LIMIT),
-    ] = match_service.DEFAULT_RECOMMENDATION_LIMIT,
+    page: PageQuery = 1,
+    page_size: PageSizeQuery = match_service.DEFAULT_RECOMMENDATION_LIMIT,
+    limit: LimitQuery = None,
 ) -> JobRecommendationListResponse:
     cv = get_own_cv(current_user, database_session)
 
     match_service.run_matches_for_open_jobs(cv, database_session)
     database_session.commit()
 
-    return build_recommendation_list(cv, database_session, limit)
+    return build_recommendation_list(cv, database_session, page, limit or page_size)

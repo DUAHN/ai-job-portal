@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 
 import {
@@ -17,6 +18,11 @@ type Props = {
   isRefreshing: boolean
   errorMessage: string
   onRefresh: () => void
+  page: number
+  pageSize: number
+  total: number
+  totalPages: number
+  onPageChange: (page: number) => void
 }
 
 // Danh sách kỹ năng rút gọn, phần dư hiển thị dạng "+n".
@@ -90,9 +96,26 @@ function JobRecommendationCard({
   isRefreshing,
   errorMessage,
   onRefresh,
+  page,
+  pageSize,
+  total,
+  totalPages,
+  onPageChange,
 }: Props) {
+  const cardRef = useRef<HTMLDivElement>(null)
+
+  // Chuyển trang rồi cuộn lên đầu khung, vì nút chuyển trang nằm cuối danh sách.
+  function goToPage(nextPage: number) {
+    onPageChange(nextPage)
+    cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  // Vị trí tin đầu và tin cuối của trang đang xem, ví dụ "11–20 / 30".
+  const firstIndex = total === 0 ? 0 : (page - 1) * pageSize + 1
+  const lastIndex = Math.min(page * pageSize, total)
+
   return (
-    <div className="rounded-2xl bg-white p-6 shadow-lg">
+    <div ref={cardRef} className="rounded-2xl bg-white p-6 shadow-lg">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">
@@ -134,66 +157,100 @@ function JobRecommendationCard({
           bạn thử lại sau nhé.
         </p>
       ) : (
-        <ul className="mt-5 space-y-4">
-          {recommendations.map((item) => {
-            const display = getScoreDisplay(item.overall_score)
+        <>
+          <p className="mt-4 text-sm text-slate-600">
+            Hiển thị {firstIndex}–{lastIndex} / {total} việc làm, xếp theo mức độ
+            phù hợp
+            {totalPages > 1 && ` · Trang ${page}/${totalPages}`}
+          </p>
 
-            return (
-              <li
-                key={item.job_id}
-                className="rounded-xl border border-slate-200 p-4"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <Link
-                      to={`/jobs/${item.job_id}`}
-                      className="font-semibold text-slate-900 hover:text-blue-700 hover:underline"
-                    >
-                      {item.title}
-                    </Link>
-                    <p className="mt-0.5 text-sm font-medium text-blue-700">
-                      {item.company_name}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-600">
-                      {item.location ?? 'Không yêu cầu địa điểm'} ·{' '}
-                      {item.employment_type ?? 'Chưa xác định loại hình'}
-                    </p>
+          <ul className="mt-3 space-y-4">
+            {recommendations.map((item) => {
+              const display = getScoreDisplay(item.overall_score)
+
+              return (
+                <li
+                  key={item.job_id}
+                  className="rounded-xl border border-slate-200 p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <Link
+                        to={`/jobs/${item.job_id}`}
+                        className="font-semibold text-slate-900 hover:text-blue-700 hover:underline"
+                      >
+                        {item.title}
+                      </Link>
+                      <p className="mt-0.5 text-sm font-medium text-blue-700">
+                        {item.company_name}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600">
+                        {item.location ?? 'Không yêu cầu địa điểm'} ·{' '}
+                        {item.employment_type ?? 'Chưa xác định loại hình'}
+                      </p>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <p className="text-2xl font-bold text-slate-900">
+                        {formatScore(item.overall_score)}
+                      </p>
+                      <span
+                        className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${display.badgeClassName}`}
+                      >
+                        {display.label}
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="shrink-0 text-right">
-                    <p className="text-2xl font-bold text-slate-900">
-                      {formatScore(item.overall_score)}
-                    </p>
-                    <span
-                      className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${display.badgeClassName}`}
-                    >
-                      {display.label}
-                    </span>
+                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className={`h-full rounded-full ${display.barClassName}`}
+                      style={{ width: getScoreWidth(item.overall_score) }}
+                    />
                   </div>
-                </div>
 
-                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className={`h-full rounded-full ${display.barClassName}`}
-                    style={{ width: getScoreWidth(item.overall_score) }}
+                  <SkillLine
+                    title="Kỹ năng bạn đã có"
+                    skills={item.matched_skills}
+                    className="bg-green-50 text-green-800"
                   />
-                </div>
 
-                <SkillLine
-                  title="Kỹ năng bạn đã có"
-                  skills={item.matched_skills}
-                  className="bg-green-50 text-green-800"
-                />
+                  <SkillLine
+                    title="Kỹ năng còn thiếu"
+                    skills={item.missing_skills}
+                    className="bg-amber-50 text-amber-800"
+                  />
+                </li>
+              )
+            })}
+          </ul>
 
-                <SkillLine
-                  title="Kỹ năng còn thiếu"
-                  skills={item.missing_skills}
-                  className="bg-amber-50 text-amber-800"
-                />
-              </li>
-            )
-          })}
-        </ul>
+          {totalPages > 1 && (
+            <div className="mt-6 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => goToPage(page - 1)}
+                disabled={page <= 1}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Trang trước
+              </button>
+
+              <span className="text-sm text-slate-600">
+                {page} / {totalPages}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => goToPage(page + 1)}
+                disabled={page >= totalPages}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Trang sau
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   )

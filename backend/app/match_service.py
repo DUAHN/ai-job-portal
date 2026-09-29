@@ -7,7 +7,7 @@ chấm điểm chỉ nằm ở một chỗ duy nhất.
 
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app import industry_filter
@@ -217,24 +217,53 @@ def run_matches_for_open_jobs(
 # allowed_job_ids giới hạn trong các tin đã qua bộ lọc nhóm ngành. None là
 # không lọc. Nhờ vậy kết quả cũ của tin khác ngành, ví dụ tin ứng viên từng
 # mở xem riêng, không lọt vào danh sách đề xuất.
+#
+# offset dùng cho phân trang: bỏ qua chừng này tin điểm cao hơn.
 def get_recommendations(
     cv: CV,
     database_session: Session,
     limit: int = DEFAULT_RECOMMENDATION_LIMIT,
     allowed_job_ids: set[int] | None = None,
+    offset: int = 0,
 ) -> list[tuple[JobMatch, Job, str]]:
-    query = select_open_jobs(
+    query = recommendation_filters(
         select(JobMatch, Job, EmployerProfile.company_name)
-        .join(Job, JobMatch.job_id == Job.id)
-    ).where(JobMatch.cv_id == cv.id)
-
-    if allowed_job_ids is not None:
-        query = query.where(JobMatch.job_id.in_(allowed_job_ids))
+        .join(Job, JobMatch.job_id == Job.id),
+        cv,
+        allowed_job_ids,
+    )
 
     rows = database_session.execute(
         query
         .order_by(JobMatch.overall_score.desc(), Job.id.desc())
+        .offset(offset)
         .limit(limit)
     ).all()
 
     return [(match, job, company_name) for match, job, company_name in rows]
+
+
+# Tổng số việc làm gợi ý, cùng điều kiện với get_recommendations.
+def count_recommendations(
+    cv: CV,
+    database_session: Session,
+    allowed_job_ids: set[int] | None = None,
+) -> int:
+    query = recommendation_filters(
+        select(func.count(JobMatch.id)).join(Job, JobMatch.job_id == Job.id),
+        cv,
+        allowed_job_ids,
+    )
+
+    return database_session.scalar(query) or 0
+
+
+# Điều kiện chung của danh sách gợi ý: kết quả của CV này, tin đang tuyển,
+# nhà tuyển dụng còn hoạt động, và thuộc các tin đã qua bộ lọc nếu có.
+def recommendation_filters(query, cv: CV, allowed_job_ids: set[int] | None):
+    query = select_open_jobs(query).where(JobMatch.cv_id == cv.id)
+
+    if allowed_job_ids is not None:
+        query = query.where(JobMatch.job_id.in_(allowed_job_ids))
+
+    return query

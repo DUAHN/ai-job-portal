@@ -126,8 +126,68 @@ def test_gioi_han_so_luong_goi_y(client):
 
     body = read_recommendations(client, headers, "?limit=1").json()
 
-    assert body["total"] == 1
+    # total là tổng số tin gợi ý, không phải số tin trong trang.
+    assert body["total"] == 2
     assert len(body["items"]) == 1
+    assert body["total_pages"] == 2
+
+
+def test_phan_trang_goi_y_khong_trung_tin(client):
+    create_two_jobs(client)
+    headers = create_candidate(client, "ungvien@example.com")
+    upload_cv(client, headers)
+
+    first = read_recommendations(client, headers, "?page=1&page_size=1").json()
+    second = read_recommendations(client, headers, "?page=2&page_size=1").json()
+    beyond = read_recommendations(client, headers, "?page=3&page_size=1").json()
+
+    assert first["page"] == 1 and second["page"] == 2
+    assert first["page_size"] == 1
+    assert first["total"] == second["total"] == 2
+    assert first["total_pages"] == 2
+    assert first["items"][0]["job_id"] != second["items"][0]["job_id"]
+    # Trang đầu có điểm cao hơn hoặc bằng trang sau.
+    assert first["items"][0]["overall_score"] >= second["items"][0]["overall_score"]
+    # Trang vượt quá số trang trả về rỗng nhưng vẫn giữ tổng.
+    assert beyond["items"] == []
+    assert beyond["total"] == 2
+
+
+def test_mac_dinh_moi_trang_10_tin(client):
+    create_two_jobs(client)
+    headers = create_candidate(client, "ungvien@example.com")
+    upload_cv(client, headers)
+
+    body = read_recommendations(client, headers).json()
+
+    assert body["page"] == 1
+    assert body["page_size"] == 10
+    assert body["total_pages"] == 1
+    assert len(body["items"]) == 2
+
+
+def test_tham_so_phan_trang_sai_bi_tu_choi(client):
+    create_two_jobs(client)
+    headers = create_candidate(client, "ungvien@example.com")
+    upload_cv(client, headers)
+
+    for query in ("?page=0", "?page_size=0", "?page_size=999"):
+        assert read_recommendations(client, headers, query).status_code == 422
+
+
+def test_lam_moi_goi_y_tra_ve_trang_duoc_chon(client):
+    create_two_jobs(client)
+    headers = create_candidate(client, "ungvien@example.com")
+    upload_cv(client, headers)
+
+    response = client.post(
+        "/candidate/job-recommendations?page=2&page_size=1",
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["page"] == 2
+    assert len(response.json()["items"]) == 1
 
 
 def test_gioi_han_khong_hop_le_bi_tu_choi(client):

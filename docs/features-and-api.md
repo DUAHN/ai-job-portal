@@ -161,8 +161,19 @@ tuyển. `GET /job-options` trả về toàn bộ danh sách cố định để 
 | `GET` | `/candidate/job-recommendations` | Ứng viên, chỉ CV của mình. Danh sách việc làm phù hợp |
 | `POST` | `/candidate/job-recommendations` | Ứng viên, chỉ CV của mình. Chấm lại các tin đang tuyển sau khi lọc theo nhóm ngành |
 
-Tham số `limit` của hai API đề xuất: mặc định `10`, tối đa `50`, giá trị ngoài
-khoảng cho phép bị từ chối với mã `422`.
+Hai API đề xuất trả về theo trang, sắp theo điểm tổng giảm dần:
+
+| Tham số | Mặc định | Ý nghĩa |
+|---|---|---|
+| `page` | `1` | Trang cần xem, từ 1 |
+| `page_size` | `10` | Số tin mỗi trang, tối đa `50` |
+| `limit` | – | Tên cũ của `page_size`, vẫn nhận để tương thích |
+
+Giá trị ngoài khoảng cho phép bị từ chối với mã `422`. Kết quả gồm `items`,
+`total` (tổng số tin gợi ý: đã chấm, còn đang tuyển, qua bộ lọc nhóm ngành),
+`page`, `page_size`, `total_pages` và `industry_filter`. Mở trang vượt quá số
+trang trả về danh sách rỗng, không làm hệ thống chấm lại. Trang "CV của tôi"
+hiện dòng "Hiển thị x–y / N việc làm" và nút chuyển trang.
 
 ### Quản trị
 

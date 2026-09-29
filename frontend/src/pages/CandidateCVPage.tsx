@@ -24,6 +24,15 @@ import type {
 } from '../types'
 
 // Hiển thị ngày giờ theo định dạng Việt Nam.
+
+// Số việc làm gợi ý mỗi trang.
+const RECOMMENDATION_PAGE_SIZE = 10
+
+// Đường dẫn API gợi ý kèm trang cần xem.
+function buildRecommendationPath(page: number): string {
+  return `/candidate/job-recommendations?page=${page}&page_size=${RECOMMENDATION_PAGE_SIZE}`
+}
+
 function formatDateTime(value: string): string {
   return new Date(value).toLocaleString('vi-VN')
 }
@@ -73,6 +82,25 @@ function CandidateCVPage() {
   const [isRefreshingRecommendations, setIsRefreshingRecommendations] =
     useState(false)
   const [recommendationError, setRecommendationError] = useState('')
+  // Trang đang xem của danh sách gợi ý, gắn với CV đang có (id và reloadKey):
+  // tải CV khác thì tự quay về trang đầu. Kèm thông tin phân trang backend trả về.
+  const [recommendationPageState, setRecommendationPageState] = useState<{
+    cvKey: string
+    page: number
+  }>({ cvKey: '', page: 1 })
+  const [recommendationPaging, setRecommendationPaging] = useState({
+    total: 0,
+    pageSize: RECOMMENDATION_PAGE_SIZE,
+    totalPages: 1,
+  })
+
+  const cvKey = `${cvId}-${reloadKey}`
+  const recommendationPage =
+    recommendationPageState.cvKey === cvKey ? recommendationPageState.page : 1
+
+  function setRecommendationPage(page: number) {
+    setRecommendationPageState({ cvKey, page })
+  }
 
   useEffect(() => {
     let isCancelled = false
@@ -238,13 +266,30 @@ function CandidateCVPage() {
 
       try {
         const data = await apiFetch<JobRecommendationList>(
-          '/candidate/job-recommendations',
+          buildRecommendationPath(recommendationPage),
           { token },
         )
+
+        // Trang đang xem vượt quá số trang (ví dụ vài tin vừa tạm dừng) thì
+        // chuyển về trang cuối còn tin.
+        if (
+          !isCancelled &&
+          data.items.length === 0 &&
+          data.total > 0 &&
+          recommendationPage > data.total_pages
+        ) {
+          setRecommendationPageState({ cvKey, page: data.total_pages })
+          return
+        }
 
         if (!isCancelled) {
           setRecommendations(data.items)
           setIndustryFilter(data.industry_filter)
+          setRecommendationPaging({
+            total: data.total,
+            pageSize: data.page_size,
+            totalPages: data.total_pages,
+          })
         }
       } catch (error) {
         if (isCancelled) {
@@ -270,7 +315,18 @@ function CandidateCVPage() {
     return () => {
       isCancelled = true
     }
-  }, [token, cvId, reloadKey])
+  }, [token, cvId, reloadKey, recommendationPage, cvKey])
+
+  // Lưu danh sách và thông tin phân trang nhận từ backend.
+  function applyRecommendationList(data: JobRecommendationList) {
+    setRecommendations(data.items)
+    setIndustryFilter(data.industry_filter)
+    setRecommendationPaging({
+      total: data.total,
+      pageSize: data.page_size,
+      totalPages: data.total_pages,
+    })
+  }
 
   // Chấm lại toàn bộ tin đang tuyển với CV hiện tại.
   async function handleRefreshRecommendations() {
@@ -282,13 +338,14 @@ function CandidateCVPage() {
     setRecommendationError('')
 
     try {
+      // Chấm lại xong thì xem lại từ trang đầu, nơi có các tin điểm cao nhất.
       const data = await apiFetch<JobRecommendationList>(
-        '/candidate/job-recommendations',
+        buildRecommendationPath(1),
         { method: 'POST', token },
       )
 
-      setRecommendations(data.items)
-      setIndustryFilter(data.industry_filter)
+      applyRecommendationList(data)
+      setRecommendationPage(1)
     } catch (error) {
       setRecommendationError(
         error instanceof Error
@@ -652,6 +709,11 @@ function CandidateCVPage() {
           isRefreshing={isRefreshingRecommendations}
           errorMessage={recommendationError}
           onRefresh={handleRefreshRecommendations}
+          page={recommendationPage}
+          pageSize={recommendationPaging.pageSize}
+          total={recommendationPaging.total}
+          totalPages={recommendationPaging.totalPages}
+          onPageChange={setRecommendationPage}
         />
       )}
     </section>
