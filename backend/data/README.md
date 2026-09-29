@@ -106,3 +106,6 @@ Hoặc mở https://huggingface.co/datasets/dinhieufam/VietJobs, vào tab
 **Files and versions**, tải file `.csv` và chép vào `backend/data/raw/vietjobs/`.
 
 Script ghi kết quả chi tiết vào `backend/data/job_eval/` (không commit).
+
+Script `ml/train_job_classifier.py` dùng cùng file VietJobs, lưu vector đã sinh
+vào `backend/data/job_eval/embeddings-*.npz` để các lần chạy sau nhanh hơn.

@@ -1,0 +1,91 @@
+{
+  "format_version": 1,
+  "config": "embedding-svm",
+  "description": "Embedding + SVM tuyến tính",
+  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "words_per_chunk": 80,
+  "max_chunks": 8,
+  "labels": [
+    "agriculture",
+    "construction",
+    "design",
+    "education",
+    "electrical",
+    "finance",
+    "healthcare",
+    "hr_legal",
+    "it",
+    "languages",
+    "logistics",
+    "manufacturing",
+    "marketing",
+    "other",
+    "sales",
+    "tourism"
+  ],
+  "domain_labels": {
+    "it": [
+      "INFORMATION-TECHNOLOGY"
+    ],
+    "electrical": [
+      "ENGINEERING"
+    ],
+    "design": [
+      "ARTS",
+      "DESIGNER",
+      "DIGITAL-MEDIA"
+    ],
+    "marketing": [
+      "DIGITAL-MEDIA",
+      "PUBLIC-RELATIONS"
+    ],
+    "finance": [
+      "ACCOUNTANT",
+      "BANKING",
+      "FINANCE"
+    ],
+    "sales": [
+      "BPO",
+      "BUSINESS-DEVELOPMENT",
+      "SALES"
+    ],
+    "manufacturing": [
+      "APPAREL",
+      "AUTOMOBILE",
+      "ENGINEERING"
+    ],
+    "tourism": [
+      "AVIATION",
+      "CHEF",
+      "FITNESS"
+    ],
+    "hr_legal": [
+      "ADVOCATE",
+      "CONSULTANT",
+      "HR"
+    ],
+    "construction": [
+      "CONSTRUCTION"
+    ],
+    "education": [
+      "TEACHER"
+    ],
+    "healthcare": [
+      "HEALTHCARE"
+    ],
+    "agriculture": [
+      "AGRICULTURE"
+    ],
+    "logistics": [],
+    "languages": [],
+    "other": []
+  },
+  "best_c": 1.0,
+  "cv_macro_f1": 0.5955,
+  "test_accuracy": 0.6315,
+  "test_macro_f1": 0.6079,
+  "test_top2_accuracy": 0.7978,
+  "trained_at": "2026-09-29 14:33 UTC",
+  "python": "3.14.4",
+  "sklearn": "1.9.1"
+}

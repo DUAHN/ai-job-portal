@@ -193,8 +193,8 @@ Bài báo giới thiệu: *VietJobs: A Vietnamese Job Advertisement Dataset*
 (arXiv 2603.05262, LREC 2026).
 
 16 nhóm nghề rộng hơn 24 ngành của mô hình, nên mỗi nhóm được ánh xạ sang một
-tập ngành chấp nhận được, khai báo trong `VIETJOBS_DOMAINS` của script. Ví dụ
-nhóm "Tài chính, kế toán, ngân hàng, bảo hiểm" chấp nhận FINANCE, ACCOUNTANT,
+tập ngành chấp nhận được, khai báo trong `VIETJOBS_DOMAINS` của
+`app/job_domains.py`. Ví dụ nhóm "Tài chính, kế toán, ngân hàng, bảo hiểm" chấp nhận FINANCE, ACCOUNTANT,
 BANKING. Ba nhóm không có ngành tương ứng (Logistics, Ngôn ngữ và biên dịch,
 Nghề khác) bị loại khỏi đánh giá.
 
@@ -219,4 +219,50 @@ Tùy chọn: `--per-domain N` đổi số tin mỗi nhóm (`0` là lấy toàn b
 
 Kết quả ghi vào `docs/job-classification-results.md` và
 `backend/data/job_eval/results.json` (không commit). Nếu script báo không nhận
-ra giá trị `category` nào, sửa từ khóa trong `VIETJOBS_DOMAINS` rồi chạy lại.
+ra giá trị `category` nào, sửa từ khóa trong `VIETJOBS_DOMAINS`
+(`app/job_domains.py`) rồi chạy lại.
+
+## Mô hình nhóm nghề riêng cho tin tuyển dụng (đang thử nghiệm)
+
+Kết quả ở mục trên cho thấy mô hình học từ CV tiếng Anh đoán nhóm nghề của tin
+tuyển dụng tiếng Việt chưa tốt: top-2 chỉ đúng khoảng 55%, nhóm Du lịch chỉ 19%,
+nhóm Công nghệ thông tin 41%. Script `backend/ml/train_job_classifier.py` huấn
+luyện một mô hình riêng cho tin tuyển dụng, học thẳng 16 nhóm nghề của VietJobs.
+Hệ thống chưa dùng mô hình này; chỉ đưa vào nếu kết quả so sánh tốt hơn rõ rệt.
+
+Các bước:
+
+1. Đọc VietJobs, gán nhóm nghề bằng `app/job_domains.py`, ghép văn bản bằng
+   `build_job_text` và làm sạch bằng `clean_classifier_text` như lúc dự đoán.
+   Bỏ tin dưới 20 từ và tin trùng nội dung.
+2. Lấy ngẫu nhiên tối đa 1.500 tin mỗi nhóm (hạt giống 42), chia 80/20 theo tỉ
+   lệ từng nhóm.
+3. So bốn cấu hình như mô hình CV. Chỉ cấu hình embedding được đưa vào hệ thống
+   vì đọc được cả tin tiếng Anh; TF-IDF chỉ làm mốc.
+4. So bộ lọc cũ và mới trên cùng tập kiểm thử:
+
+| Cách lọc | Tập ngành của một tin |
+|---|---|
+| Cũ | Hai ngành CV cao nhất do mô hình ngành của CV đoán cho tin |
+| Mới | Các ngành CV thuộc hai nhóm nghề cao nhất do mô hình mới đoán; nếu một trong hai nhóm không có ngành CV tương ứng thì tin luôn được giữ |
+
+| Chỉ số | Ý nghĩa |
+|---|---|
+| Giữ đúng | Tỉ lệ tin còn lại khi ứng viên thuộc cùng lĩnh vực với tin; càng cao càng ít loại oan |
+| Loại đúng | Tỉ lệ tin bị loại khi ứng viên thuộc lĩnh vực không liên quan; càng cao bộ lọc càng có ích |
+
+Cách chạy, tại thư mục `backend`:
+
+```powershell
+.venv\Scripts\python.exe -m ml.train_job_classifier
+```
+
+Tùy chọn `--per-domain N` đổi số tin tối đa mỗi nhóm (`0` là toàn bộ, rất lâu).
+Lần chạy đầu phải sinh vector cho gần 20.000 tin nên có thể mất vài chục phút;
+vector được lưu trong `backend/data/job_eval/` để các lần sau dùng lại.
+
+| File tạo ra | Commit | Nội dung |
+|---|---|---|
+| `backend/models/job_classifier.joblib` | Có | Mô hình nhóm nghề kèm thông tin cần để dự đoán |
+| `backend/models/job_classifier.json` | Có | Thông tin mô hình dạng đọc được |
+| `docs/job-classifier-results.md` | Có | Dữ liệu, so sánh cấu hình, chỉ số từng nhóm, so sánh bộ lọc cũ và mới |

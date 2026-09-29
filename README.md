@@ -234,6 +234,7 @@ Các mục trên đã được khai báo trong `.gitignore`.
 | `docs/cv-extraction.md` | Cách trích xuất thông tin từ CV, giới hạn và hướng nâng cấp |
 | `docs/semantic-matching.md` | So khớp ngữ nghĩa giữa CV và tin tuyển dụng |
 | `docs/industry-classification.md` | Dữ liệu và mô hình phân loại nhóm ngành của CV |
+| `docs/job-classifier-results.md` | Mô hình nhóm nghề riêng cho tin tuyển dụng và so sánh bộ lọc cũ, mới, do script tạo |
 | `docs/job-classification-results.md` | Độ chính xác khi phân loại ngành cho tin tuyển dụng (bộ VietJobs), do script tạo |
 | `docs/industry-classification-results.md` | Kết quả huấn luyện và so sánh các cấu hình, do script tạo |
 | `docs/llm-explanation.md` | Lời giải thích điểm phù hợp bằng LLM: dữ liệu gửi đi, cách lưu, cách đánh giá |
