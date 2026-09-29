@@ -36,13 +36,26 @@ export function getCVStatusDisplay(processingStatus: string): {
     }
   }
 
+  if (processingStatus === 'completed_ocr') {
+    return {
+      label: 'Đã đọc bằng OCR',
+      badgeClassName: 'bg-amber-100 text-amber-800',
+      note:
+        'File này là PDF dạng ảnh nên hệ thống đọc chữ bằng OCR. Nội dung có ' +
+        'thể sai chính tả hoặc thiếu dấu, hãy kiểm tra lại phần thông tin ' +
+        'trích xuất bên dưới. Bản PDF xuất từ Word hoặc Google Docs sẽ cho ' +
+        'kết quả chính xác hơn.',
+    }
+  }
+
   if (processingStatus === 'no_text') {
     return {
       label: 'Chưa đọc được chữ',
       badgeClassName: 'bg-amber-100 text-amber-800',
       note:
-        'File này là PDF dạng ảnh nên chưa lấy được chữ. Hãy tải lên bản PDF ' +
-        'xuất từ Word hoặc Google Docs để hệ thống đọc được nội dung.',
+        'File này là PDF dạng ảnh và hệ thống chưa đọc được chữ trong đó. ' +
+        'Hãy tải lên bản PDF xuất từ Word hoặc Google Docs, hoặc bản scan ' +
+        'rõ nét hơn.',
     }
   }
 

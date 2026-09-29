@@ -176,6 +176,11 @@ tiếng Việt và lưu vào cột `explanation` của bảng `job_matches`. LLM
 thích, không chấm lại điểm. Chất lượng lời giải thích được đánh giá tự động và
 thủ công trên 20 ca tổng hợp. Chi tiết xem `docs/llm-explanation.md`.
 
+Phần OCR đã hoàn thiện: CV dạng ảnh (PDF không có lớp văn bản) được PyMuPDF
+chuyển từng trang thành ảnh và đọc bằng Tesseract với tiếng Việt và tiếng Anh,
+lưu với trạng thái `completed_ocr`. Máy chưa cài Tesseract thì CV vẫn được lưu
+với trạng thái `no_text` như trước. Chi tiết xem `docs/ocr.md`.
+
 Chưa thực hiện:
 
 - Docker.

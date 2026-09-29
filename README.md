@@ -23,6 +23,8 @@ Các phần sau đã hoàn thiện:
 - Kiểm tra dữ liệu nhập ở cả giao diện và API.
 - Ứng viên tải lên CV dạng PDF; hệ thống kiểm tra file, lưu vào thư mục local và
   đọc văn bản bằng PyMuPDF.
+- CV dạng ảnh (PDF scan, không có lớp văn bản) được đọc bằng OCR Tesseract, hỗ
+  trợ tiếng Việt và tiếng Anh.
 - Ứng viên xem nội dung đã đọc được, tải lại file PDF gốc và xóa CV.
 - Hệ thống tách kỹ năng, học vấn, kinh nghiệm và tóm tắt từ văn bản CV, lưu vào
   bảng `cv_extractions` kèm tên phương pháp đang dùng.
@@ -34,7 +36,7 @@ Các phần sau đã hoàn thiện:
 - LLM viết lời giải thích bằng tiếng Việt cho điểm phù hợp, hiển thị trên trang
   chi tiết việc làm; không gửi thông tin cá nhân của ứng viên cho LLM.
 
-Chưa thực hiện: OCR, Docker, CI/CD, Kubernetes, cloud, triển khai online.
+Chưa thực hiện: Docker, CI/CD, Kubernetes, cloud, triển khai online.
 
 ## Công nghệ
 
@@ -94,6 +96,24 @@ Tạo file `backend\.env` dựa trên `backend\.env.example`. Sinh khóa ngẫu 
 ```powershell
 .venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
+
+### OCR cho CV dạng ảnh (không bắt buộc)
+
+Chưa cài Tesseract thì hệ thống vẫn chạy bình thường, chỉ là CV scan sẽ báo
+"Chưa đọc được chữ".
+
+1. Tải bộ cài Tesseract cho Windows của UB Mannheim tại
+   https://github.com/UB-Mannheim/tesseract/wiki.
+2. Khi cài, ở bước chọn thành phần, mở mục **Additional language data** và
+   tích **Vietnamese**. Giữ thư mục cài mặc định `C:\Program Files\Tesseract-OCR`.
+3. Kiểm tra gói ngôn ngữ, danh sách phải có `vie`:
+
+```powershell
+& "C:\Program Files\Tesseract-OCR\tesseract.exe" --list-langs
+```
+
+Cài ở thư mục khác thì khai báo `OCR_TESSDATA_DIR` trong `backend\.env`. Chi tiết
+xem `docs/ocr.md`.
 
 ### Frontend
 
@@ -178,9 +198,10 @@ Danh sách kiểm thử thủ công nằm ở `docs/manual-testing-checklist.md`
 | `LLM_API_KEY` | rỗng | Khóa API của LLM. Để trống thì hệ thống vẫn chạy, chỉ chưa có lời giải thích |
 | `LLM_BASE_URL` | Gemini | Địa chỉ dịch vụ LLM theo chuẩn OpenAI |
 | `LLM_MODEL` | `gemini-3.5-flash-lite` | Tên mô hình LLM |
+| `OCR_TESSDATA_DIR` | tự tìm | Thư mục `tessdata` của Tesseract, chỉ cần khi cài ở thư mục khác mặc định |
 
-Các biến còn lại của phần so khớp, phân loại ngành và LLM xem `backend/.env.example`
-và `docs/llm-explanation.md`.
+Các biến còn lại của phần so khớp, phân loại ngành, OCR và LLM xem
+`backend/.env.example`, `docs/ocr.md` và `docs/llm-explanation.md`.
 
 `frontend\.env.local`:
 
@@ -208,6 +229,8 @@ Các mục trên đã được khai báo trong `.gitignore`.
 | `docs/project-scope.md` | Phạm vi đề tài |
 | `docs/project-overview.md` | Tổng quan mục tiêu, vai trò và quy trình AI |
 | `docs/features-and-api.md` | Chức năng, ma trận phân quyền và danh sách API |
+| `docs/ocr.md` | Đọc CV dạng ảnh bằng OCR: cài đặt, cấu hình, cách đánh giá, giới hạn |
+| `docs/ocr-results.md` | Kết quả đánh giá OCR trên CV tiếng Việt, do script tạo |
 | `docs/cv-extraction.md` | Cách trích xuất thông tin từ CV, giới hạn và hướng nâng cấp |
 | `docs/semantic-matching.md` | So khớp ngữ nghĩa giữa CV và tin tuyển dụng |
 | `docs/industry-classification.md` | Dữ liệu và mô hình phân loại nhóm ngành của CV |

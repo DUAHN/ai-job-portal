@@ -216,6 +216,34 @@ def build_pdf_without_text_bytes() -> bytes:
     return build_pdf_bytes("")
 
 
+# PDF chỉ chứa ảnh chụp của các dòng chữ, không có lớp văn bản, giống CV
+# scan. Mỗi phần tử của pages là nội dung một trang.
+def build_image_only_pdf_bytes(
+    pages: list[str] | None = None,
+    dpi: int = 150,
+) -> bytes:
+    if pages is None:
+        pages = ["Nguyen Van A\nBusiness Analyst\nSkills: Python, SQL, Excel"]
+
+    output = pymupdf.open()
+
+    for text in pages:
+        source = pymupdf.open()
+        source_page = source.new_page()
+        source_page.insert_text((72, 90), text, fontsize=16)
+        # Lưu ảnh dạng JPEG như máy scan thật, để file không vượt 5 MB.
+        image = source_page.get_pixmap(dpi=dpi).tobytes("jpg", jpg_quality=85)
+        source.close()
+
+        page = output.new_page()
+        page.insert_image(page.rect, stream=image)
+
+    pdf_bytes = output.tobytes()
+    output.close()
+
+    return pdf_bytes
+
+
 # PDF hợp lệ nhưng cần mật khẩu mới mở được.
 def build_encrypted_pdf_bytes(password: str = "mat-khau") -> bytes:
     document = pymupdf.open()

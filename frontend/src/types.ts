@@ -126,7 +126,8 @@ export type CandidateCV = {
   id: number
   candidate_profile_id: number
   original_filename: string
-  // completed: đã đọc được chữ. no_text: PDF dạng ảnh nên chưa có chữ.
+  // completed: đã đọc được chữ. completed_ocr: PDF dạng ảnh, chữ đọc bằng OCR.
+  // no_text: chưa lấy được chữ, kể cả bằng OCR.
   processing_status: string
   uploaded_at: string
   // Chỉ có ở API xem chi tiết CV.
