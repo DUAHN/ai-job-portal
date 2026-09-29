@@ -168,6 +168,27 @@ trị viên được tạo bằng script, tại thư mục `backend`:
 Script hỏi email và mật khẩu. Nếu email đã tồn tại, tài khoản đó được nâng lên
 quyền quản trị viên và đặt lại mật khẩu.
 
+## Tin tuyển dụng mẫu
+
+Để thử gợi ý và bộ lọc ngành mà không phải nhập tay, nạp tin mẫu từ bộ VietJobs
+(tải theo `backend/data/README.md`), tại thư mục `backend`:
+
+```powershell
+.venv\Scripts\python.exe seed_jobs.py --per-domain 3
+```
+
+Mỗi nhóm nghề có một tài khoản nhà tuyển dụng mẫu `ntd-mau-<nhóm>@example.com`,
+mật khẩu `matkhau123` (đổi bằng `--password`). Tin chỉ lấy từ phần kiểm thử của
+mô hình nhóm nghề nên mô hình chưa từng học các tin này. Chạy lại không tạo tin
+trùng. Xóa toàn bộ tài khoản và tin mẫu:
+
+```powershell
+.venv\Scripts\python.exe seed_jobs.py --remove
+```
+
+Chỉ dùng trên database thử nghiệm ở máy. Hệ thống chỉ chấm điểm tối đa 100 tin
+mới nhất, nên không nên nạp quá khoảng 6 tin mỗi nhóm.
+
 ## Kiểm thử
 
 Backend, tại thư mục `backend`:
@@ -234,6 +255,7 @@ Các mục trên đã được khai báo trong `.gitignore`.
 | `docs/cv-extraction.md` | Cách trích xuất thông tin từ CV, giới hạn và hướng nâng cấp |
 | `docs/semantic-matching.md` | So khớp ngữ nghĩa giữa CV và tin tuyển dụng |
 | `docs/industry-classification.md` | Dữ liệu và mô hình phân loại nhóm ngành của CV |
+| `docs/job-classifier-results.md` | Mô hình nhóm nghề riêng cho tin tuyển dụng và so sánh bộ lọc cũ, mới, do script tạo |
 | `docs/job-classification-results.md` | Độ chính xác khi phân loại ngành cho tin tuyển dụng (bộ VietJobs), do script tạo |
 | `docs/industry-classification-results.md` | Kết quả huấn luyện và so sánh các cấu hình, do script tạo |
 | `docs/llm-explanation.md` | Lời giải thích điểm phù hợp bằng LLM: dữ liệu gửi đi, cách lưu, cách đánh giá |

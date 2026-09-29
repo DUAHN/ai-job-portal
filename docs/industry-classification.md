@@ -123,6 +123,8 @@ CV dưới 20 từ sau khi làm sạch không được phân loại.
 |---|---|---|
 | `INDUSTRY_MODEL_PATH` | `backend/models/industry_classifier.joblib` | Đường dẫn file mô hình |
 | `INDUSTRY_CLASSIFIER_ENABLED` | `1` | Đặt `0` để tắt phân loại |
+| `JOB_MODEL_PATH` | `backend/models/job_classifier.joblib` | Đường dẫn mô hình nhóm nghề của tin |
+| `JOB_CLASSIFIER_ENABLED` | `1` | Đặt `0` để quay về dùng mô hình CV cho tin |
 
 ## Lọc tin tuyển dụng trước khi chấm điểm
 
@@ -131,14 +133,23 @@ phần so khớp ngữ nghĩa trong `app/match_service.py`.
 
 1. CV phải có nhóm ngành và độ tin cậy từ **0.5** trở lên. Thấp hơn thì không
    lọc.
-2. Lấy **2 ngành cao nhất** của CV và 2 ngành cao nhất của từng tin. Tin được
-   giữ nếu hai nhóm có ít nhất một ngành chung.
+2. Lấy **2 ngành cao nhất** của CV. Với từng tin, lấy **2 nhóm nghề cao nhất**
+   do mô hình nhóm nghề đoán rồi đổi sang các ngành CV tương ứng
+   (`app/job_domains.py`). Tin được giữ nếu có ít nhất một ngành chung với CV.
+   Nếu một trong hai nhóm nghề không có ngành CV tương ứng (Logistics, Ngôn ngữ,
+   Nghề khác) thì tin luôn được giữ.
 3. Tin quá ít chữ, không phân loại được, luôn được giữ.
 4. Lọc xong còn dưới **3 tin** thì bỏ lọc, chấm toàn bộ tin đang tuyển.
 
-Nhóm ngành của tin được dự đoán bằng cùng mô hình với CV, lưu vào bảng
-`job_classifications`. Tin chỉ được phân loại lại khi nhà tuyển dụng sửa nội
-dung, hoặc khi mô hình được huấn luyện lại (`model_name` khác).
+Nhóm nghề của tin được dự đoán bằng mô hình riêng cho tin tuyển dụng
+(`app/job_classifier.py`, xem mục cuối), lưu vào bảng `job_classifications`.
+Cột `model_name` bắt đầu bằng `job-` cho biết nhãn đã lưu là mã nhóm nghề. Tin
+chỉ được phân loại lại khi nhà tuyển dụng sửa nội dung, hoặc khi mô hình đổi
+(`model_name` khác).
+
+Chưa có file `backend/models/job_classifier.joblib`, file không dùng được, hoặc
+đặt `JOB_CLASSIFIER_ENABLED=0` thì hệ thống quay về cách cũ: dùng mô hình ngành
+của CV để đoán 2 ngành cao nhất của tin rồi so trực tiếp với CV.
 
 API `GET` và `POST /candidate/job-recommendations` trả thêm trường
 `industry_filter` cho biết có lọc hay không, lý do, các ngành dùng để lọc, số tin
@@ -193,8 +204,8 @@ Bài báo giới thiệu: *VietJobs: A Vietnamese Job Advertisement Dataset*
 (arXiv 2603.05262, LREC 2026).
 
 16 nhóm nghề rộng hơn 24 ngành của mô hình, nên mỗi nhóm được ánh xạ sang một
-tập ngành chấp nhận được, khai báo trong `VIETJOBS_DOMAINS` của script. Ví dụ
-nhóm "Tài chính, kế toán, ngân hàng, bảo hiểm" chấp nhận FINANCE, ACCOUNTANT,
+tập ngành chấp nhận được, khai báo trong `VIETJOBS_DOMAINS` của
+`app/job_domains.py`. Ví dụ nhóm "Tài chính, kế toán, ngân hàng, bảo hiểm" chấp nhận FINANCE, ACCOUNTANT,
 BANKING. Ba nhóm không có ngành tương ứng (Logistics, Ngôn ngữ và biên dịch,
 Nghề khác) bị loại khỏi đánh giá.
 
@@ -219,4 +230,54 @@ Tùy chọn: `--per-domain N` đổi số tin mỗi nhóm (`0` là lấy toàn b
 
 Kết quả ghi vào `docs/job-classification-results.md` và
 `backend/data/job_eval/results.json` (không commit). Nếu script báo không nhận
-ra giá trị `category` nào, sửa từ khóa trong `VIETJOBS_DOMAINS` rồi chạy lại.
+ra giá trị `category` nào, sửa từ khóa trong `VIETJOBS_DOMAINS`
+(`app/job_domains.py`) rồi chạy lại.
+
+## Mô hình nhóm nghề riêng cho tin tuyển dụng
+
+Kết quả ở mục trên cho thấy mô hình học từ CV tiếng Anh đoán nhóm nghề của tin
+tuyển dụng tiếng Việt chưa tốt: top-2 chỉ đúng khoảng 55%, nhóm Du lịch chỉ 19%,
+nhóm Công nghệ thông tin 41%. Script `backend/ml/train_job_classifier.py` huấn
+luyện một mô hình riêng cho tin tuyển dụng, học thẳng 16 nhóm nghề của VietJobs.
+Kết quả so sánh (`docs/job-classifier-results.md`) cho thấy bộ lọc mới giữ đúng
+84,5% tin cùng lĩnh vực thay vì 57,1%, đổi lại tỉ lệ loại đúng tin khác lĩnh vực
+giảm từ 88,8% xuống 81,0%. Vì loại oan tin phù hợp gây hại cho ứng viên hơn việc
+còn sót vài tin khác ngành (các tin này vẫn bị điểm phù hợp đẩy xuống dưới), hệ
+thống dùng mô hình mới để lọc.
+
+Các bước:
+
+1. Đọc VietJobs, gán nhóm nghề bằng `app/job_domains.py`, ghép văn bản bằng
+   `build_job_text` và làm sạch bằng `clean_classifier_text` như lúc dự đoán.
+   Bỏ tin dưới 20 từ và tin trùng nội dung.
+2. Lấy ngẫu nhiên tối đa 1.500 tin mỗi nhóm (hạt giống 42), chia 80/20 theo tỉ
+   lệ từng nhóm.
+3. So bốn cấu hình như mô hình CV. Chỉ cấu hình embedding được đưa vào hệ thống
+   vì đọc được cả tin tiếng Anh; TF-IDF chỉ làm mốc.
+4. So bộ lọc cũ và mới trên cùng tập kiểm thử:
+
+| Cách lọc | Tập ngành của một tin |
+|---|---|
+| Cũ | Hai ngành CV cao nhất do mô hình ngành của CV đoán cho tin |
+| Mới | Các ngành CV thuộc hai nhóm nghề cao nhất do mô hình mới đoán; nếu một trong hai nhóm không có ngành CV tương ứng thì tin luôn được giữ |
+
+| Chỉ số | Ý nghĩa |
+|---|---|
+| Giữ đúng | Tỉ lệ tin còn lại khi ứng viên thuộc cùng lĩnh vực với tin; càng cao càng ít loại oan |
+| Loại đúng | Tỉ lệ tin bị loại khi ứng viên thuộc lĩnh vực không liên quan; càng cao bộ lọc càng có ích |
+
+Cách chạy, tại thư mục `backend`:
+
+```powershell
+.venv\Scripts\python.exe -m ml.train_job_classifier
+```
+
+Tùy chọn `--per-domain N` đổi số tin tối đa mỗi nhóm (`0` là toàn bộ, rất lâu).
+Lần chạy đầu phải sinh vector cho gần 20.000 tin nên có thể mất vài chục phút;
+vector được lưu trong `backend/data/job_eval/` để các lần sau dùng lại.
+
+| File tạo ra | Commit | Nội dung |
+|---|---|---|
+| `backend/models/job_classifier.joblib` | Có | Mô hình nhóm nghề kèm thông tin cần để dự đoán |
+| `backend/models/job_classifier.json` | Có | Thông tin mô hình dạng đọc được |
+| `docs/job-classifier-results.md` | Có | Dữ liệu, so sánh cấu hình, chỉ số từng nhóm, so sánh bộ lọc cũ và mới |

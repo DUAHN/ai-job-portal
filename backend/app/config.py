@@ -109,6 +109,21 @@ INDUSTRY_CLASSIFIER_ENABLED = os.getenv(
     "1",
 ).strip().lower() not in {"0", "false", "no"}
 
+# Mô hình nhóm nghề riêng cho tin tuyển dụng, do ml/train_job_classifier.py
+# học từ bộ VietJobs. Thiếu file hoặc đặt JOB_CLASSIFIER_ENABLED=0 thì hệ thống
+# quay về dùng mô hình ngành của CV để đoán ngành của tin như trước.
+JOB_MODEL_PATH = Path(
+    os.getenv(
+        "JOB_MODEL_PATH",
+        str(BACKEND_DIR / "models" / "job_classifier.joblib"),
+    )
+)
+
+JOB_CLASSIFIER_ENABLED = os.getenv(
+    "JOB_CLASSIFIER_ENABLED",
+    "1",
+).strip().lower() not in {"0", "false", "no"}
+
 # Lọc tin tuyển dụng theo nhóm ngành trước khi chấm điểm. Các ngưỡng được
 # chọn từ bảng "Ngưỡng độ tin cậy" trong docs/industry-classification-results.md.
 # Chỉ lọc khi độ tin cậy của CV đạt mức này.

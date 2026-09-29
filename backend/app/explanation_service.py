@@ -14,8 +14,9 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import llm_client, match_explanation
+from app import job_classifier, llm_client, match_explanation
 from app.industry_labels import label_display_name
+from app.job_domains import domain_display_name
 from app.models import (
     CV,
     CandidateProfile,
@@ -79,7 +80,14 @@ def get_job_industry(job: Job, database_session: Session) -> str | None:
         select(JobClassification).where(JobClassification.job_id == job.id)
     )
 
-    return label_display_name(classification.label) if classification else None
+    if not classification:
+        return None
+
+    # Tin do mô hình nhóm nghề phân loại thì nhãn là mã nhóm nghề VietJobs.
+    if job_classifier.is_job_model_name(classification.model_name):
+        return domain_display_name(classification.label)
+
+    return label_display_name(classification.label)
 
 
 # Gom dữ liệu đã có của một cặp CV và tin, làm sạch trước khi gửi LLM.

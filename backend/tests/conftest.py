@@ -13,6 +13,9 @@ os.environ.setdefault("MATCH_USE_EMBEDDING_MODEL", "0")
 # tạo một mô hình nhỏ trong thư mục tạm.
 os.environ.setdefault("INDUSTRY_CLASSIFIER_ENABLED", "0")
 
+# Tương tự với mô hình nhóm nghề của tin tuyển dụng (tests/test_job_classifier.py).
+os.environ.setdefault("JOB_CLASSIFIER_ENABLED", "0")
+
 # Kiểm thử không gọi LLM thật. Test nào cần thì bật lại và dùng LLM giả.
 os.environ.setdefault("LLM_ENABLED", "0")
 
@@ -89,9 +92,13 @@ def cv_upload_dir(tmp_path, monkeypatch):
 def reset_industry_classifier():
     from app import industry_classifier
 
+    from app import job_classifier
+
     industry_classifier.reset_classifier_cache()
+    job_classifier.reset_classifier_cache()
     yield
     industry_classifier.reset_classifier_cache()
+    job_classifier.reset_classifier_cache()
 
 
 # Kết quả tìm Tesseract được lưu lại cho cả tiến trình, nên phải xóa giữa
