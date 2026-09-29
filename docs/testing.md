@@ -15,7 +15,7 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-Toàn bộ 436 kiểm thử backend phải pass, lint không báo lỗi và build thành công
+Toàn bộ 462 kiểm thử backend phải pass, lint không báo lỗi và build thành công
 trước khi commit.
 
 ## Cách tổ chức
@@ -73,6 +73,8 @@ vào `backend/uploads/`.
 | `test_job_classification_eval.py` | 30 | Ánh xạ đủ 16 nhóm nghề VietJobs, kể cả tên có dấu, dấu cách, ký tự `&`; khớp nguyên từ; nhóm lạ hoặc trống; mọi ngành chấp nhận đều là nhãn của mô hình; ba nhóm không đánh giá; đọc CSV và báo thiếu cột; tìm file trong thư mục; đếm nhóm và nhóm lạ; lấy mẫu phân tầng lặp lại được; tính top-1, top-2, tỉ lệ đạt ngưỡng với bộ phân loại giả; văn bản gửi đi giống cách hệ thống ghép tin; viết báo cáo; dừng khi thiếu dữ liệu hoặc mô hình |
 | `test_job_classifier_training.py` | 12 | Gán nhóm nghề, làm sạch, bỏ tin ngắn, tin trùng, nhóm lạ; lấy mẫu mỗi nhóm lặp lại được; hai nhãn cao nhất; tập ngành từ nhóm nghề và trường hợp luôn giữ; tính giữ đúng, loại đúng, tỉ lệ luôn giữ; tập ngành của cách lọc cũ và mới; chạy toàn bộ script với dữ liệu và vector giả: lưu mô hình, viết báo cáo, so sánh khi có mô hình CV, chỉ chạy TF-IDF khi không có mô hình embedding, dừng khi thiếu dữ liệu |
 | `test_industry_filter.py` | 13 | Không có mô hình thì không lọc; độ tin cậy thấp không lọc; lọc xong còn quá ít tin thì bỏ lọc; chỉ tin cùng ngành được chấm và đề xuất; tin quá ít chữ vẫn được giữ; làm mới gợi ý vẫn lọc; tin khác ngành đã mở xem riêng không lọt vào đề xuất; CV ngành khác đổi danh sách; nhóm ngành của tin được dùng lại; sửa tin thì phân loại lại; mô hình mới thì phân loại lại; mô hình không dùng được thì không lọc; quy tắc so top-2 |
+| `test_job_classifier.py` | 18 | Mô hình nhóm nghề tắt mặc định trong kiểm thử; nạp và đặt tên có tiền tố `job-`; thiếu file, file hỏng, khác phiên bản, khác mô hình embedding hoặc cách chia đoạn thì không dùng; đoán nhóm nghề và bỏ qua tin quá ngắn; mô hình embedding lỗi; đổi nhóm nghề sang ngành CV; nhóm không có ngành tương ứng thì luôn giữ; nhãn của mô hình CV dùng nguyên; bộ lọc qua API giữ tin cùng lĩnh vực, loại tin khác lĩnh vực, giữ tin logistics; thiếu mô hình nhóm nghề thì dùng mô hình CV; thêm mô hình thì tin được phân loại lại; lời giải thích hiện đúng tên nhóm nghề hoặc tên ngành |
+| `test_seed_jobs.py` | 8 | Đổi địa điểm, loại hình sang danh sách cố định; email tài khoản mẫu; chỉ lấy tin từ phần kiểm thử của mô hình nhóm nghề, lặp lại được; nạp tin, không tạo trùng khi chạy lại; tài khoản mẫu đăng nhập được; `--remove` xóa tài khoản, tin và dữ liệu gắn với tin nhưng giữ tài khoản thật; dừng khi thiếu dữ liệu |
 | `test_llm_client.py` | 13 | Mặc định chưa cấu hình; thiếu key; chưa cấu hình thì không gọi mạng; gửi đúng địa chỉ, key, mô hình; chỉ gửi mức suy luận khi được cấu hình; câu trả lời sai dạng hoặc rỗng; hết giờ, mất kết nối, lỗi HTTP 429 và 401 đều thành `LLMError` |
 | `test_match_explanation.py` | 12 | Mức phù hợp cùng ngưỡng với giao diện; xóa họ tên có dấu và không dấu; bỏ qua giá trị quá ngắn; bỏ email, số điện thoại, link và cắt độ dài; chỉ lấy vị trí và bằng cấp; bỏ mục trùng; câu lệnh chứa điểm, kỹ năng, ngành; ghi rõ khi thiếu dữ liệu; bỏ markdown và gạch đầu dòng; câu trả lời quá ngắn hoặc quá dài; lọc thông tin cá nhân lọt vào câu trả lời |
 | `test_match_explanation_api.py` | 13 | Chưa cấu hình LLM vẫn trả `200`; sinh và lưu vào `job_matches`; lần sau không gọi LLM nữa; tạo lại ghi đè; không gửi họ tên, email, số điện thoại, tên công ty; LLM lỗi hoặc lỗi bất ngờ vẫn xem được điểm; tạo lại lỗi vẫn giữ bản cũ; chưa chấm thì chấm trước; điểm đổi thì xóa, điểm giữ nguyên thì giữ lời giải thích; sai vai trò; tin không tồn tại |
@@ -92,8 +94,9 @@ vào `backend/uploads/`.
   được ghi vào thư mục tạm `tmp_path` của pytest.
 - Kiểm thử phần huấn luyện không tải Sentence Transformers: fixture
   `fake_encoder` thay `embedding.encode_texts` bằng hàm băm từ thành vector.
-- Kiểm thử không nạp `backend/models/industry_classifier.joblib`: `conftest.py`
-  đặt `INDUSTRY_CLASSIFIER_ENABLED=0`. Test cần mô hình dùng
+- Kiểm thử không nạp `backend/models/industry_classifier.joblib` và
+  `backend/models/job_classifier.joblib`: `conftest.py` đặt
+  `INDUSTRY_CLASSIFIER_ENABLED=0` và `JOB_CLASSIFIER_ENABLED=0`. Test cần mô hình dùng
   `tests/industry_fakes.py` để huấn luyện một mô hình nhỏ trong thư mục tạm.
 - Kiểm thử không phụ thuộc Tesseract: `conftest.py` đặt `OCR_ENABLED=0`. Test cần
   OCR tự bật lại; phần lớn dùng hàm giả, hai test dùng Tesseract thật sẽ tự bỏ

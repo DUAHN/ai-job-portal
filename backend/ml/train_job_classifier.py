@@ -47,7 +47,14 @@ import sklearn
 from app import config, industry_classifier, industry_features
 from app.industry_labels import label_display_name
 from app.industry_text import clean_classifier_text, count_words
-from app.job_domains import DOMAIN_LABELS, DOMAIN_NAMES, VIETJOBS_DOMAINS, is_evaluated, map_category
+from app.job_domains import (
+    DOMAIN_LABELS,
+    DOMAIN_NAMES,
+    VIETJOBS_DOMAINS,
+    cv_labels_for_domains,
+    is_evaluated,
+    map_category,
+)
 from app.job_skills import build_job_text
 from ml import dataset, training
 from ml.evaluate_job_classification import VIETJOBS_DIR, find_vietjobs_file, read_vietjobs
@@ -148,20 +155,9 @@ def top_two(probabilities, classes: list[str]) -> list[list[str]]:
     return [[str(classes[index]) for index in row] for row in order]
 
 
-# Tập ngành CV mà một tin sẽ khớp theo cách lọc mới. None nghĩa là luôn giữ,
-# vì một trong các nhóm nghề của tin không có ngành CV tương ứng.
-def label_set_from_domains(domains: list[str]) -> set[str] | None:
-    labels: set[str] = set()
-
-    for domain in domains:
-        accepted = DOMAIN_LABELS.get(domain, set())
-
-        if not accepted:
-            return None
-
-        labels |= accepted
-
-    return labels
+# Tập ngành CV mà một tin sẽ khớp theo cách lọc mới, dùng chung quy tắc với
+# bộ lọc của hệ thống (app/job_domains.py).
+label_set_from_domains = cv_labels_for_domains
 
 
 # Bộ lọc giữ tin nếu tập ngành của tin giao với ngành của CV.

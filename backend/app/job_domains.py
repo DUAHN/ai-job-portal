@@ -6,6 +6,7 @@ ngành của CV mà nhóm đó bao trùm. Bảng này được dùng chung cho:
 
   ml/evaluate_job_classification.py   đo mô hình CV khi đoán ngành của tin
   ml/train_job_classifier.py          huấn luyện mô hình riêng cho tin
+  app/industry_filter.py              lọc tin theo ngành của CV
 
 Tập ngành rỗng nghĩa là nhóm nghề không có ngành CV tương ứng (Logistics,
 Ngôn ngữ, Nghề khác).
@@ -99,3 +100,19 @@ def is_evaluated(domain: str | None) -> bool:
 # Tên hiển thị của một nhóm nghề, mã lạ thì trả lại nguyên mã.
 def domain_display_name(domain: str) -> str:
     return DOMAIN_NAMES.get(domain, domain)
+
+
+# Các ngành CV ứng với một danh sách nhóm nghề. None nghĩa là một trong các
+# nhóm không có ngành CV tương ứng, khi đó bộ lọc luôn giữ tin.
+def cv_labels_for_domains(domains: list[str]) -> set[str] | None:
+    labels: set[str] = set()
+
+    for domain in domains:
+        accepted = DOMAIN_LABELS.get(domain, set())
+
+        if not accepted:
+            return None
+
+        labels |= accepted
+
+    return labels

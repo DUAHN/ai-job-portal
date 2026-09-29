@@ -168,6 +168,27 @@ trị viên được tạo bằng script, tại thư mục `backend`:
 Script hỏi email và mật khẩu. Nếu email đã tồn tại, tài khoản đó được nâng lên
 quyền quản trị viên và đặt lại mật khẩu.
 
+## Tin tuyển dụng mẫu
+
+Để thử gợi ý và bộ lọc ngành mà không phải nhập tay, nạp tin mẫu từ bộ VietJobs
+(tải theo `backend/data/README.md`), tại thư mục `backend`:
+
+```powershell
+.venv\Scripts\python.exe seed_jobs.py --per-domain 3
+```
+
+Mỗi nhóm nghề có một tài khoản nhà tuyển dụng mẫu `ntd-mau-<nhóm>@example.com`,
+mật khẩu `matkhau123` (đổi bằng `--password`). Tin chỉ lấy từ phần kiểm thử của
+mô hình nhóm nghề nên mô hình chưa từng học các tin này. Chạy lại không tạo tin
+trùng. Xóa toàn bộ tài khoản và tin mẫu:
+
+```powershell
+.venv\Scripts\python.exe seed_jobs.py --remove
+```
+
+Chỉ dùng trên database thử nghiệm ở máy. Hệ thống chỉ chấm điểm tối đa 100 tin
+mới nhất, nên không nên nạp quá khoảng 6 tin mỗi nhóm.
+
 ## Kiểm thử
 
 Backend, tại thư mục `backend`:

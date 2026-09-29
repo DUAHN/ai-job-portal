@@ -167,7 +167,10 @@ Chi tiết xem `docs/semantic-matching.md`.
 Phần phân loại nhóm ngành đã hoàn thiện: mô hình tự huấn luyện trên bộ Resume
 Dataset công khai (Sentence Transformers làm đầu vào, Logistic Regression hoặc
 SVM làm bộ phân loại), dự đoán nhóm ngành khi tải CV lên, lưu vào bảng
-`cv_classifications` và dùng để lọc trước tin tuyển dụng khi đề xuất việc làm. Chi tiết xem `docs/industry-classification.md`.
+`cv_classifications` và dùng để lọc trước tin tuyển dụng khi đề xuất việc làm.
+Nhóm nghề của tin tuyển dụng được đoán bằng một mô hình riêng học từ bộ VietJobs
+(16 nhóm nghề), rồi ánh xạ sang ngành của CV khi lọc. Chi tiết xem
+`docs/industry-classification.md`.
 
 Phần lời giải thích bằng LLM đã hoàn thiện: khi ứng viên mở một tin, hệ thống gửi
 điểm số, kỹ năng khớp và còn thiếu, nhóm ngành, tóm tắt CV đã ẩn thông tin cá nhân

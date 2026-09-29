@@ -9,9 +9,15 @@ Quy tắc lọc (các ngưỡng nằm trong app/config.py):
 3. Tin chưa phân loại được (quá ít chữ) luôn được giữ, không loại oan.
 4. Lọc xong còn ít hơn INDUSTRY_FILTER_MIN_JOBS tin thì bỏ lọc, chấm toàn bộ.
 
-Nhóm ngành của tin được dự đoán bằng cùng mô hình với CV, lưu vào bảng
-job_classifications để không phải tính lại. Tin bị sửa nội dung hoặc mô hình
-được huấn luyện lại thì tin được phân loại lại.
+Ngành của tin được đoán bằng mô hình nhóm nghề riêng cho tin tuyển dụng
+(app/job_classifier.py, học từ bộ VietJobs). Hai nhóm nghề cao nhất của tin
+được đổi sang các ngành CV tương ứng (app/job_domains.py) rồi mới so với CV;
+nếu một trong hai nhóm không có ngành CV tương ứng thì tin luôn được giữ.
+Chưa có mô hình nhóm nghề thì dùng mô hình ngành của CV để đoán ngành của tin
+như trước.
+
+Kết quả lưu vào bảng job_classifications để không phải tính lại. Tin bị sửa
+nội dung hoặc mô hình đổi thì tin được phân loại lại.
 """
 
 from dataclasses import dataclass, field
@@ -20,7 +26,8 @@ from datetime import datetime, timezone
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app import classification_service, config, industry_classifier
+from app import classification_service, config, industry_classifier, job_classifier
+from app.job_domains import cv_labels_for_domains
 from app.job_skills import build_job_text
 from app.models import CV, Job, JobClassification
 
@@ -55,14 +62,46 @@ def delete_job_classification(job_id: int, database_session: Session) -> None:
     database_session.flush()
 
 
-# Nhóm ngành của các tin. Tin chưa có, hoặc có nhưng do mô hình cũ tính, thì
+# Mô hình dùng để phân loại tin và hàm dự đoán tương ứng. Ưu tiên mô hình
+# nhóm nghề riêng cho tin; chưa có thì dùng mô hình ngành của CV.
+def active_job_model():
+    job_model = job_classifier.load_classifier()
+
+    if job_model is not None:
+        return job_model, job_classifier.classify_texts
+
+    cv_model = industry_classifier.load_classifier()
+
+    if cv_model is not None:
+        return cv_model, industry_classifier.classify_texts
+
+    return None, None
+
+
+# Các ngành CV mà một tin khớp. Nhãn do mô hình nhóm nghề đoán được đổi sang
+# ngành CV; nhãn do mô hình CV đoán thì dùng thẳng. None là luôn giữ tin.
+def job_cv_labels(item: JobClassification, count: int) -> set[str] | None:
+    top = [str(entry["label"]) for entry in (item.top_labels or [])[:count]]
+
+    if job_classifier.is_job_model_name(item.model_name):
+        return cv_labels_for_domains(top)
+
+    return set(top)
+
+
+# Bộ lọc giữ tin nếu các ngành của tin có ít nhất một ngành chung với CV.
+def keeps_job(job_labels: set[str] | None, cv_labels: set[str]) -> bool:
+    return job_labels is None or bool(job_labels & cv_labels)
+
+
+# Nhóm ngành của các tin. Tin chưa có, hoặc có nhưng do mô hình khác tính, thì
 # được phân loại lại cùng lúc trong một lượt. Tin không phân loại được thì
 # không có trong kết quả.
 def get_job_classifications(
     jobs: list[Job],
     database_session: Session,
 ) -> dict[int, JobClassification]:
-    classifier = industry_classifier.load_classifier()
+    classifier, classify_texts = active_job_model()
 
     if classifier is None or not jobs:
         return {}
@@ -83,7 +122,7 @@ def get_job_classifications(
     ]
 
     if pending:
-        results = industry_classifier.classify_texts([
+        results = classify_texts([
             build_job_text(job.title, job.description, job.requirements)
             for job in pending
         ])
@@ -151,7 +190,7 @@ def filter_jobs_for_cv(
         job
         for job in jobs
         if job.id not in job_classes
-        or cv_labels & top_label_set(job_classes[job.id].top_labels, top_count)
+        or keeps_job(job_cv_labels(job_classes[job.id], top_count), cv_labels)
     ]
 
     if len(kept) < min(config.INDUSTRY_FILTER_MIN_JOBS, total):
