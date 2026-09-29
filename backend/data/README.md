@@ -89,3 +89,20 @@ và ghi kết quả vào `backend/data/ocr_eval/` (không commit):
 - `images/`: các PDF ảnh đã tạo, chỉ có khi chạy với `--save-images`.
 
 Báo cáo tổng hợp ghi vào `docs/ocr-results.md`, không chứa nội dung CV.
+
+## Tin tuyển dụng VietJobs
+
+Dùng cho script `ml/evaluate_job_classification.py`, đo độ chính xác của mô hình
+phân loại ngành trên tin tuyển dụng. Bộ dữ liệu công khai trên Hugging Face
+(`dinhieufam/VietJobs`), không chứa thông tin cá nhân.
+
+Cách tải, tại thư mục `backend`:
+
+```powershell
+.venv\Scripts\python.exe -c "from huggingface_hub import snapshot_download; snapshot_download('dinhieufam/VietJobs', repo_type='dataset', local_dir='data/raw/vietjobs')"
+```
+
+Hoặc mở https://huggingface.co/datasets/dinhieufam/VietJobs, vào tab
+**Files and versions**, tải file `.csv` và chép vào `backend/data/raw/vietjobs/`.
+
+Script ghi kết quả chi tiết vào `backend/data/job_eval/` (không commit).
