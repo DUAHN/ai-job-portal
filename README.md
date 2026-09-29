@@ -106,7 +106,7 @@ Chưa cài Tesseract thì hệ thống vẫn chạy bình thường, chỉ là C
    https://github.com/UB-Mannheim/tesseract/wiki.
 2. Khi cài, ở bước chọn thành phần, mở mục **Additional language data** và
    tích **Vietnamese**. Giữ thư mục cài mặc định `C:\Program Files\Tesseract-OCR`.
-3. Kiểm tra đủ gói ngôn ngữ, danh sách phải có cả `eng` và `vie`:
+3. Kiểm tra gói ngôn ngữ, danh sách phải có `vie`:
 
 ```powershell
 & "C:\Program Files\Tesseract-OCR\tesseract.exe" --list-langs
@@ -229,7 +229,8 @@ Các mục trên đã được khai báo trong `.gitignore`.
 | `docs/project-scope.md` | Phạm vi đề tài |
 | `docs/project-overview.md` | Tổng quan mục tiêu, vai trò và quy trình AI |
 | `docs/features-and-api.md` | Chức năng, ma trận phân quyền và danh sách API |
-| `docs/ocr.md` | Đọc CV dạng ảnh bằng OCR: cài đặt, cấu hình, giới hạn |
+| `docs/ocr.md` | Đọc CV dạng ảnh bằng OCR: cài đặt, cấu hình, cách đánh giá, giới hạn |
+| `docs/ocr-results.md` | Kết quả đánh giá OCR trên CV tiếng Việt, do script tạo |
 | `docs/cv-extraction.md` | Cách trích xuất thông tin từ CV, giới hạn và hướng nâng cấp |
 | `docs/semantic-matching.md` | So khớp ngữ nghĩa giữa CV và tin tuyển dụng |
 | `docs/industry-classification.md` | Dữ liệu và mô hình phân loại nhóm ngành của CV |

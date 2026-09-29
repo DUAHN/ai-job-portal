@@ -1,7 +1,7 @@
 """Kiểm thử phần đọc CV dạng ảnh bằng OCR.
 
 Phần lớn test thay Tesseract bằng hàm giả nên chạy được trên mọi máy. Các
-test cuối cần Tesseract thật (gói tiếng Anh) và tự bỏ qua nếu máy chưa cài.
+test cuối cần Tesseract thật và tự bỏ qua nếu máy chưa cài.
 Mọi file PDF đều được tạo ngay trong test, không dùng CV thật.
 """
 
@@ -9,6 +9,7 @@ import pymupdf
 import pytest
 
 from app import config, cv_ocr
+from app.cv_extract import extract_from_text, normalize_for_match
 from app.cv_text import (
     STATUS_COMPLETED,
     STATUS_COMPLETED_OCR,
@@ -110,10 +111,22 @@ def make_tessdata(directory, languages: list[str]):
     return directory
 
 
+def make_fake_command(directory):
+    directory.mkdir(parents=True, exist_ok=True)
+    command = directory / "tesseract.exe"
+    command.write_bytes(b"")
+
+    return command
+
+
 def test_required_languages_are_split_by_plus(monkeypatch):
     monkeypatch.setattr(config, "OCR_LANGUAGE", " vie + eng ")
 
     assert cv_ocr.required_languages() == ["vie", "eng"]
+
+
+def test_default_language_is_vietnamese():
+    assert config.OCR_LANGUAGE == "vie"
 
 
 def test_missing_language_file_is_detected(tmp_path):
@@ -127,67 +140,91 @@ def test_missing_language_file_is_detected(tmp_path):
     assert cv_ocr.has_languages(folder, []) is False
 
 
-def test_configured_tessdata_dir_is_used_first(tmp_path, monkeypatch, ocr_enabled):
-    folder = make_tessdata(tmp_path / "tessdata", ["vie", "eng"])
+def test_configured_paths_are_used(tmp_path, monkeypatch, ocr_enabled):
+    folder = make_tessdata(tmp_path / "Tesseract-OCR" / "tessdata", ["vie"])
+    command = make_fake_command(tmp_path / "Tesseract-OCR")
     monkeypatch.setattr(config, "OCR_TESSDATA_DIR", str(folder))
-    monkeypatch.setattr(config, "OCR_LANGUAGE", "vie+eng")
+    monkeypatch.setattr(config, "OCR_TESSERACT_CMD", str(command))
+    monkeypatch.setattr(config, "OCR_LANGUAGE", "vie")
 
     assert cv_ocr.candidate_directories()[0] == str(folder)
-    assert cv_ocr.get_tessdata_dir() == str(folder)
+    assert cv_ocr.get_setup() == cv_ocr.OcrSetup(str(command), str(folder))
     assert cv_ocr.is_available() is True
 
 
-def test_ocr_unavailable_when_no_directory_has_the_languages(
-    monkeypatch,
-    ocr_enabled,
-):
+def test_configured_command_that_does_not_exist_is_rejected(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "OCR_TESSERACT_CMD", str(tmp_path / "khong-co.exe"))
+
+    assert cv_ocr.find_tesseract_command() is None
+
+
+def test_command_is_found_next_to_tessdata(tmp_path, monkeypatch):
+    folder = make_tessdata(tmp_path / "Tesseract-OCR" / "tessdata", ["vie"])
+    command = make_fake_command(tmp_path / "Tesseract-OCR")
+    monkeypatch.setattr(config, "OCR_TESSERACT_CMD", "")
+    monkeypatch.setattr(cv_ocr.shutil, "which", lambda name: None)
+
+    assert cv_ocr.find_tesseract_command(str(folder)) == str(command)
+
+
+def test_ocr_unavailable_without_language_data(monkeypatch, ocr_enabled):
     monkeypatch.setattr(config, "OCR_LANGUAGE", "khong-co-ngon-ngu-nay")
 
-    assert cv_ocr.get_tessdata_dir() is None
+    assert cv_ocr.get_setup() is None
     assert cv_ocr.ocr_document(pymupdf.open()) == ""
 
 
-def test_tessdata_search_result_is_cached(tmp_path, monkeypatch, ocr_enabled):
-    folder = make_tessdata(tmp_path / "tessdata", ["eng"])
+def test_ocr_unavailable_without_tesseract_program(tmp_path, monkeypatch, ocr_enabled):
+    folder = make_tessdata(tmp_path / "tessdata", ["vie"])
     monkeypatch.setattr(config, "OCR_TESSDATA_DIR", str(folder))
-    monkeypatch.setattr(config, "OCR_LANGUAGE", "eng")
+    monkeypatch.setattr(config, "OCR_LANGUAGE", "vie")
+    monkeypatch.setattr(cv_ocr, "find_tesseract_command", lambda tessdata_dir=None: None)
 
-    assert cv_ocr.get_tessdata_dir() == str(folder)
+    assert cv_ocr.get_setup() is None
+
+
+def test_setup_search_result_is_cached(tmp_path, monkeypatch, ocr_enabled):
+    folder = make_tessdata(tmp_path / "Tesseract-OCR" / "tessdata", ["vie"])
+    command = make_fake_command(tmp_path / "Tesseract-OCR")
+    monkeypatch.setattr(config, "OCR_TESSDATA_DIR", str(folder))
+    monkeypatch.setattr(config, "OCR_TESSERACT_CMD", str(command))
+    monkeypatch.setattr(config, "OCR_LANGUAGE", "vie")
+
+    first = cv_ocr.get_setup()
 
     # Đổi cấu hình sau khi đã tìm thì kết quả cũ vẫn được dùng cho tới khi
     # xóa bộ nhớ đệm.
-    monkeypatch.setattr(config, "OCR_TESSDATA_DIR", "")
     monkeypatch.setattr(config, "OCR_LANGUAGE", "khong-co-ngon-ngu-nay")
 
-    assert cv_ocr.get_tessdata_dir() == str(folder)
+    assert cv_ocr.get_setup() == first
 
     cv_ocr.reset_cache()
 
-    assert cv_ocr.get_tessdata_dir() is None
+    assert cv_ocr.get_setup() is None
 
 
-# ---- Đọc từng trang trong cv_ocr, thay Tesseract bằng hàm giả ----
+# ---- Đọc từng trang trong cv_ocr, thay chương trình tesseract bằng hàm giả ----
+
+
+FAKE_SETUP = cv_ocr.OcrSetup(command="tesseract-gia", tessdata_dir="tessdata-gia")
 
 
 def install_fake_tesseract(monkeypatch, page_text: str, failing_pages=()):
-    pages_read = []
+    calls = []
 
-    def fake_get_textpage_ocr(page, **options):
-        pages_read.append(page.number)
+    def fake_run_tesseract(image, setup):
+        page_number = len(calls)
+        calls.append(image)
 
-        if page.number in failing_pages:
+        if page_number in failing_pages:
             raise RuntimeError("Tesseract bi loi o trang nay")
 
-        return f"trang-{page.number}"
+        return f"{page_text} trang-{page_number}"
 
-    def fake_get_text(page, *args, textpage=None, **kwargs):
-        return f"{page_text} {textpage}"
+    monkeypatch.setattr(cv_ocr, "get_setup", lambda: FAKE_SETUP)
+    monkeypatch.setattr(cv_ocr, "run_tesseract", fake_run_tesseract)
 
-    monkeypatch.setattr(cv_ocr, "get_tessdata_dir", lambda: "tessdata-gia")
-    monkeypatch.setattr(pymupdf.Page, "get_textpage_ocr", fake_get_textpage_ocr)
-    monkeypatch.setattr(pymupdf.Page, "get_text", fake_get_text)
-
-    return pages_read
+    return calls
 
 
 def open_image_pdf(page_count: int):
@@ -198,86 +235,90 @@ def open_image_pdf(page_count: int):
 
 def test_ocr_reads_at_most_the_configured_number_of_pages(monkeypatch):
     monkeypatch.setattr(config, "OCR_MAX_PAGES", 5)
-    pages_read = install_fake_tesseract(monkeypatch, "Noi dung CV du dai")
-    document = open_image_pdf(7)
+    calls = install_fake_tesseract(monkeypatch, "Noi dung CV du dai")
 
-    text = cv_ocr.ocr_document(document)
+    text = cv_ocr.ocr_document(open_image_pdf(7))
 
-    assert pages_read == [0, 1, 2, 3, 4]
+    assert len(calls) == 5
     assert "trang-4" in text
     assert "trang-5" not in text
 
 
+def test_pages_are_sent_as_png_images(monkeypatch):
+    calls = install_fake_tesseract(monkeypatch, "Noi dung CV du dai")
+
+    cv_ocr.ocr_document(open_image_pdf(1))
+
+    assert calls[0].startswith(b"\x89PNG")
+
+
 def test_ocr_skips_a_failing_page_and_keeps_the_others(monkeypatch):
-    pages_read = install_fake_tesseract(
-        monkeypatch,
-        "Noi dung CV du dai",
-        failing_pages={0},
-    )
-    document = open_image_pdf(2)
+    install_fake_tesseract(monkeypatch, "Noi dung CV du dai", failing_pages={0})
 
-    text = cv_ocr.ocr_document(document)
+    text = cv_ocr.ocr_document(open_image_pdf(2))
 
-    assert pages_read == [0, 1]
     assert "trang-0" not in text
     assert "trang-1" in text
 
 
 def test_ocr_result_that_is_too_short_is_ignored(monkeypatch):
     install_fake_tesseract(monkeypatch, "a")
-    document = open_image_pdf(1)
 
     # "a trang-0" chỉ có 8 ký tự, dưới ngưỡng MIN_OCR_CHARACTERS.
-    assert cv_ocr.ocr_document(document) == ""
+    assert cv_ocr.ocr_document(open_image_pdf(1)) == ""
 
 
-def test_ocr_passes_language_dpi_and_tessdata_to_tesseract(monkeypatch):
-    monkeypatch.setattr(config, "OCR_LANGUAGE", "vie+eng")
-    monkeypatch.setattr(config, "OCR_DPI", 250)
+def test_tesseract_is_called_with_language_layout_mode_and_tessdata(monkeypatch):
+    monkeypatch.setattr(config, "OCR_LANGUAGE", "vie")
     received = {}
 
-    def fake_get_textpage_ocr(page, **options):
-        received.update(options)
+    def fake_subprocess_run(arguments, **options):
+        received["arguments"] = arguments
+        received["options"] = options
 
-        return None
+        class Result:
+            stdout = "Kỹ năng: Python, SQL".encode("utf-8")
 
-    monkeypatch.setattr(cv_ocr, "get_tessdata_dir", lambda: "tessdata-gia")
-    monkeypatch.setattr(pymupdf.Page, "get_textpage_ocr", fake_get_textpage_ocr)
-    monkeypatch.setattr(
-        pymupdf.Page,
-        "get_text",
-        lambda page, *args, **kwargs: "Noi dung CV du dai de nhan",
-    )
+        return Result()
 
-    cv_ocr.ocr_document(open_image_pdf(1))
+    monkeypatch.setattr(cv_ocr.subprocess, "run", fake_subprocess_run)
 
-    assert received == {
-        "language": "vie+eng",
-        "dpi": 250,
-        "full": True,
-        "tessdata": "tessdata-gia",
-    }
+    text = cv_ocr.run_tesseract(b"anh-png", FAKE_SETUP)
+
+    assert text == "Kỹ năng: Python, SQL"
+    assert received["arguments"] == [
+        "tesseract-gia", "stdin", "stdout",
+        "-l", "vie",
+        "--psm", "3",
+        "--tessdata-dir", "tessdata-gia",
+    ]
+    assert received["options"]["input"] == b"anh-png"
+    assert received["options"]["check"] is True
+    assert received["options"]["timeout"] == cv_ocr.PAGE_TIMEOUT_SECONDS
 
 
 # ---- Cần Tesseract thật, tự bỏ qua nếu máy chưa cài ----
 
 
-def tesseract_with_english_is_installed() -> bool:
-    return any(
-        cv_ocr.has_languages(directory, ["eng"])
-        for directory in cv_ocr.candidate_directories()
-    )
+def tesseract_is_installed(languages: list[str]) -> bool:
+    tessdata_dir = cv_ocr.find_tessdata_dir(languages)
+
+    return bool(tessdata_dir and cv_ocr.find_tesseract_command(tessdata_dir))
 
 
-requires_tesseract = pytest.mark.skipif(
-    not tesseract_with_english_is_installed(),
+requires_english = pytest.mark.skipif(
+    not tesseract_is_installed(["eng"]),
     reason="Máy chưa cài Tesseract kèm gói tiếng Anh",
 )
 
+requires_vietnamese = pytest.mark.skipif(
+    not tesseract_is_installed(["vie"]),
+    reason="Máy chưa cài Tesseract kèm gói tiếng Việt",
+)
 
-@requires_tesseract
+
+@requires_english
 def test_real_tesseract_reads_an_image_only_pdf(monkeypatch, ocr_enabled):
-    # Dùng gói tiếng Anh để test chạy được cả trên máy chưa có gói tiếng Việt.
     monkeypatch.setattr(config, "OCR_LANGUAGE", "eng")
 
     text, status = extract_text_from_pdf(build_image_only_pdf_bytes())
@@ -287,7 +328,7 @@ def test_real_tesseract_reads_an_image_only_pdf(monkeypatch, ocr_enabled):
     assert "Python" in text
 
 
-@requires_tesseract
+@requires_english
 def test_uploading_a_scanned_cv_gives_extracted_skills(
     client,
     monkeypatch,
@@ -313,3 +354,49 @@ def test_uploading_a_scanned_cv_gives_extracted_skills(
     assert "Business Analyst" in detail["extracted_text"]
     assert {"Python", "SQL", "Excel"} <= set(extraction["skills"])
 
+
+VIETNAMESE_CV = """TRẦN THỊ BÌNH
+Kế toán tổng hợp
+
+MỤC TIÊU NGHỀ NGHIỆP
+Phát triển lên vị trí kế toán trưởng trong doanh nghiệp sản xuất.
+
+KỸ NĂNG
+MISA, Excel, báo cáo thuế, quyết toán thuế
+"""
+
+
+# Lỗi từng gặp: hàm OCR của PyMuPDF làm dính các từ tiếng Việt có dấu
+# ("KẾTOÁN", "NGHỀNGHIỆP"), khiến mục kỹ năng không được nhận ra.
+@requires_vietnamese
+def test_vietnamese_words_are_not_glued_together(monkeypatch, ocr_enabled):
+    import numpy as np
+
+    from ml import evaluate_ocr
+
+    if evaluate_ocr.find_font() is None:
+        pytest.skip("Máy không có font tiếng Việt để vẽ CV mẫu")
+
+    monkeypatch.setattr(config, "OCR_LANGUAGE", "vie")
+    source, _drawn = evaluate_ocr.text_to_pdf(VIETNAMESE_CV, max_pages=1)
+    image_pdf = evaluate_ocr.build_image_pdf(
+        source,
+        evaluate_ocr.CONDITIONS["ro-net"],
+        np.random.default_rng(0),
+        1,
+    )
+
+    text, status = extract_text_from_pdf(image_pdf.tobytes())
+    skills = extract_from_text(text)["skills"]
+
+    # So ở dạng bỏ dấu: test này chỉ kiểm tra dấu cách giữa các từ. OCR vẫn có
+    # thể đọc sai một dấu tùy font và máy (ví dụ "NGHỀ" thành "NGHÈ").
+    plain = normalize_for_match(text)
+
+    assert status == STATUS_COMPLETED_OCR
+    assert "ky nang" in plain
+    assert "muc tieu nghe nghiep" in plain
+    assert "ke toan tong hop" in plain
+    assert "ketoan" not in plain
+    assert "báo cáo thuế" in skills
+    assert "quyết toán thuế" in skills

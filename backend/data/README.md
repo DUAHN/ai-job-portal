@@ -79,3 +79,13 @@ Script `ml/evaluate_explanations.py` ghi kết quả vào `backend/data/explanat
 
 Dữ liệu đầu vào là các ca tổng hợp trong `backend/ml/explanation_cases.json`,
 không cần tải thêm gì.
+
+## Đánh giá OCR
+
+Script `ml/evaluate_ocr.py` dùng lại tập CV tiếng Việt ở `backend/data/private/`
+và ghi kết quả vào `backend/data/ocr_eval/` (không commit):
+
+- `results.json`: số liệu của từng CV, đánh mã `vi-001`, `vi-002`...
+- `images/`: các PDF ảnh đã tạo, chỉ có khi chạy với `--save-images`.
+
+Báo cáo tổng hợp ghi vào `docs/ocr-results.md`, không chứa nội dung CV.

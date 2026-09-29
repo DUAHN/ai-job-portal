@@ -54,8 +54,9 @@ OCR_ENABLED = os.getenv(
 ).strip().lower() not in {"0", "false", "no"}
 
 # Ngôn ngữ Tesseract dùng để nhận dạng, nối bằng dấu cộng. Phải có đủ file
-# .traineddata của từng ngôn ngữ, thiếu thì OCR bị tắt.
-OCR_LANGUAGE = os.getenv("OCR_LANGUAGE", "vie+eng").strip() or "vie+eng"
+# .traineddata của từng ngôn ngữ, thiếu thì OCR bị tắt. Gói tiếng Việt đọc
+# được cả chữ tiếng Anh; ghép thêm "eng" lại làm tiêu đề viết hoa dễ mất dấu.
+OCR_LANGUAGE = os.getenv("OCR_LANGUAGE", "vie").strip() or "vie"
 
 # Độ phân giải khi chuyển trang PDF thành ảnh. 300 dpi đọc chữ nhỏ tốt hơn
 # nhưng chậm hơn.
@@ -67,6 +68,10 @@ OCR_MAX_PAGES = int(os.getenv("OCR_MAX_PAGES", "5"))
 # Thư mục tessdata của Tesseract. Để trống thì hệ thống tự tìm, gồm cả nơi
 # cài mặc định trên Windows (C:\Program Files\Tesseract-OCR\tessdata).
 OCR_TESSDATA_DIR = os.getenv("OCR_TESSDATA_DIR", "").strip()
+
+# Đường dẫn chương trình tesseract. Để trống thì hệ thống tự tìm trong PATH
+# và nơi cài mặc định trên Windows (C:\Program Files\Tesseract-OCR).
+OCR_TESSERACT_CMD = os.getenv("OCR_TESSERACT_CMD", "").strip()
 
 
 # ---- So khớp ngữ nghĩa giữa CV và tin tuyển dụng ----
