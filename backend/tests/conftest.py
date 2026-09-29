@@ -16,6 +16,10 @@ os.environ.setdefault("INDUSTRY_CLASSIFIER_ENABLED", "0")
 # Kiểm thử không gọi LLM thật. Test nào cần thì bật lại và dùng LLM giả.
 os.environ.setdefault("LLM_ENABLED", "0")
 
+# Kiểm thử không phụ thuộc vào việc máy đã cài Tesseract hay chưa. Test nào
+# cần OCR thì tự bật lại (tests/test_cv_ocr.py).
+os.environ.setdefault("OCR_ENABLED", "0")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -88,6 +92,17 @@ def reset_industry_classifier():
     industry_classifier.reset_classifier_cache()
     yield
     industry_classifier.reset_classifier_cache()
+
+
+# Kết quả tìm Tesseract được lưu lại cho cả tiến trình, nên phải xóa giữa
+# các test để test bật OCR không ảnh hưởng test khác.
+@pytest.fixture(autouse=True)
+def reset_ocr_cache():
+    from app import cv_ocr
+
+    cv_ocr.reset_cache()
+    yield
+    cv_ocr.reset_cache()
 
 
 # Chặn mọi lời gọi mạng tới LLM thật. Test cần LLM thì thay bằng hàm giả.

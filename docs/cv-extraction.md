@@ -77,7 +77,8 @@ mỗi mục 1.000 ký tự, tóm tắt 600 ký tự.
   làm các mục bị cắt sai.
 - Kỹ năng nằm ngoài từ điển và ngoài mục kỹ năng sẽ không được nhận.
 - Hệ thống không hiểu ngữ nghĩa, chỉ dựa vào từ khóa và vị trí dòng.
-- Chưa xử lý CV dạng ảnh, phần này để dành cho OCR.
+- CV dạng ảnh được đọc bằng OCR (`docs/ocr.md`); văn bản OCR có thể sai dấu hoặc
+  sai chữ nên kết quả trích xuất kém chính xác hơn CV có lớp văn bản.
 
 ## 6. Hướng nâng cấp
 

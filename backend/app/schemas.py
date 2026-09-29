@@ -350,7 +350,8 @@ class CVResponse(BaseModel):
     candidate_profile_id: int
     original_filename: str
 
-    # completed: đọc được chữ. no_text: PDF không có chữ, ví dụ ảnh scan.
+    # completed: đọc được chữ. completed_ocr: PDF dạng ảnh, chữ đọc bằng OCR.
+    # no_text: không lấy được chữ, kể cả bằng OCR.
     processing_status: str
 
     uploaded_at: datetime

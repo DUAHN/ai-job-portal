@@ -235,11 +235,12 @@ Trạng thái trong cột `processing_status`:
 
 | Giá trị | Ý nghĩa |
 |---|---|
-| `completed` | Đọc được văn bản từ PDF |
-| `no_text` | PDF mở được nhưng không có lớp chữ, ví dụ CV xuất từ ảnh hoặc bản scan |
+| `completed` | Đọc được lớp văn bản của PDF |
+| `completed_ocr` | PDF không có lớp chữ (CV scan), văn bản được đọc bằng OCR |
+| `no_text` | PDF mở được nhưng không lấy được chữ, kể cả bằng OCR (chưa cài Tesseract, ảnh quá mờ) |
 
-PDF dạng ảnh vẫn được nhận và lưu với trạng thái `no_text`; giai đoạn OCR sau này
-sẽ xử lý lại chính những bản ghi đó.
+OCR chỉ chạy lúc tải CV lên. CV đã lưu với trạng thái `no_text` trước khi cài
+Tesseract cần được tải lên lại để đọc bằng OCR. Chi tiết xem `docs/ocr.md`.
 
 ## 7. Trích xuất thông tin từ CV
 

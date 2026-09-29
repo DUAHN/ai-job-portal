@@ -105,7 +105,8 @@ backend, xóa `backend/job_portal.db`, khởi động lại backend.
 - [ ] Chọn một file `.docx` rồi Tải lên: báo lỗi ngay dưới ô chọn file, không gửi lên server
 - [ ] Chọn file PDF lớn hơn 5 MB: báo vượt quá dung lượng cho phép
 - [ ] Tải lên PDF xuất từ Word: badge xanh "Đã đọc được nội dung", nội dung text hiện bên dưới
-- [ ] Tải lên PDF dạng ảnh hoặc bản scan: badge vàng "Chưa đọc được chữ" kèm lời giải thích
+- [ ] Máy đã cài Tesseract kèm tiếng Việt, tải lên PDF dạng ảnh hoặc bản scan: badge vàng "Đã đọc bằng OCR" kèm lời nhắc kiểm tra lại, nội dung text hiện bên dưới
+- [ ] Máy chưa cài Tesseract (hoặc đặt `OCR_ENABLED=0` trong `backend\.env` rồi khởi động lại backend), tải lên PDF dạng ảnh: badge vàng "Chưa đọc được chữ" kèm lời giải thích
 - [ ] Tải lên file thứ hai: thông tin đổi sang file mới, chỉ còn một CV
 - [ ] Kiểm tra `backend\uploads\cvs`: chỉ còn đúng một file, tên là chuỗi ngẫu nhiên
 - [ ] Bấm Tải file PDF về: file tải xuống mở được và đúng tên gốc
@@ -120,7 +121,8 @@ backend, xóa `backend/job_portal.db`, khởi động lại backend.
 - [ ] Kỹ năng hiện dạng chip, học vấn và kinh nghiệm hiện đúng tên trường, tên công ty và thời gian
 - [ ] Dòng cuối khung ghi phương pháp `rule-based-v1` và thời điểm trích xuất
 - [ ] Bấm Trích xuất lại: nội dung tải lại, thời điểm trích xuất đổi
-- [ ] Tải lên PDF dạng ảnh: khung vàng báo chưa đọc được chữ nên chưa trích xuất được
+- [ ] Tải lên PDF dạng ảnh khi chưa có OCR: khung vàng báo chưa đọc được chữ nên chưa trích xuất được
+- [ ] Tải lên PDF dạng ảnh khi đã có OCR: khung trích xuất có kỹ năng, học vấn, kinh nghiệm; chữ tiếng Việt giữ được dấu
 - [ ] Tải lên CV khác: kết quả trích xuất đổi theo CV mới
 - [ ] Xóa CV: khung trích xuất biến mất
 - [ ] Nhà tuyển dụng gọi thẳng `/candidate/cv/extraction` trên Swagger: nhận `403`
