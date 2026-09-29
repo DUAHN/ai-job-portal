@@ -179,5 +179,44 @@ Ba giá trị trên đổi được bằng biến môi trường, không cần s
 - BPO chỉ có 4 CV và AUTOMOBILE 7 CV trong tập kiểm thử, nên chỉ số của hai
   ngành này dao động mạnh.
 - Mô hình học từ CV nhưng cũng được dùng để phân loại tin tuyển dụng. Độ chính
-  xác trên tin tuyển dụng chưa được đo riêng vì chưa có tập tin gán nhãn theo 24
-  ngành. Quy tắc so top-2 với top-2 giúp giảm việc loại oan.
+  xác trên tin tuyển dụng được đo riêng bằng bộ VietJobs (mục "Đánh giá trên tin
+  tuyển dụng" bên dưới). Quy tắc so top-2 với top-2 giúp giảm việc loại oan.
+
+## Đánh giá trên tin tuyển dụng
+
+Script `backend/ml/evaluate_job_classification.py` đo độ chính xác của mô hình khi
+đoán ngành cho tin tuyển dụng, đúng như cách bộ lọc đang dùng.
+
+Dữ liệu là bộ **VietJobs**: 48.092 tin tuyển dụng tiếng Việt thu thập từ TopCV
+năm 2025, mỗi tin gán một trong 16 nhóm nghề. Cách tải xem `backend/data/README.md`.
+Bài báo giới thiệu: *VietJobs: A Vietnamese Job Advertisement Dataset*
+(arXiv 2603.05262, LREC 2026).
+
+16 nhóm nghề rộng hơn 24 ngành của mô hình, nên mỗi nhóm được ánh xạ sang một
+tập ngành chấp nhận được, khai báo trong `VIETJOBS_DOMAINS` của script. Ví dụ
+nhóm "Tài chính, kế toán, ngân hàng, bảo hiểm" chấp nhận FINANCE, ACCOUNTANT,
+BANKING. Ba nhóm không có ngành tương ứng (Logistics, Ngôn ngữ và biên dịch,
+Nghề khác) bị loại khỏi đánh giá.
+
+| Chỉ số | Cách tính |
+|---|---|
+| Top-1 đúng | Ngành có xác suất cao nhất nằm trong tập chấp nhận |
+| Top-2 đúng | Một trong hai ngành cao nhất nằm trong tập chấp nhận; sát với cách bộ lọc so top-2 |
+| Tỉ lệ tin đạt ngưỡng | Tỉ lệ tin có độ tin cậy từ `INDUSTRY_FILTER_MIN_CONFIDENCE` |
+
+Văn bản của tin được ghép từ `job_title`, `description`, `requirements_text` bằng
+đúng hàm `build_job_text` mà hệ thống dùng. Mặc định lấy ngẫu nhiên tối đa 100
+tin mỗi nhóm (hạt giống 42) để chạy nhanh.
+
+Cách chạy, tại thư mục `backend`:
+
+```powershell
+.venv\Scripts\python.exe -m ml.evaluate_job_classification
+```
+
+Tùy chọn: `--per-domain N` đổi số tin mỗi nhóm (`0` là lấy toàn bộ, chạy lâu),
+`--file` chỉ đường dẫn file CSV khác.
+
+Kết quả ghi vào `docs/job-classification-results.md` và
+`backend/data/job_eval/results.json` (không commit). Nếu script báo không nhận
+ra giá trị `category` nào, sửa từ khóa trong `VIETJOBS_DOMAINS` rồi chạy lại.
