@@ -36,12 +36,15 @@ Việc chấm điểm chạy ngay trong request, không chạy nền. Có ba th�
 |---|---|
 | `backend/app/embedding.py` | Sinh vector cho văn bản và đo độ tương đồng |
 | `backend/app/job_skills.py` | Đọc yêu cầu kỹ năng từ tin tuyển dụng |
+| `backend/app/job_embeddings.py` | Lưu và đọc vector của tin (bảng `job_embeddings`), tính cosine với CV |
+| `backend/build_job_embeddings.py` | Script sinh sẵn vector cho mọi tin đang tuyển |
 | `backend/app/matching.py` | Tính ba điểm số, không đụng tới database |
 | `backend/app/match_service.py` | Nối phần tính toán với database, ghi bảng `job_matches` |
 | `backend/app/routers/job_matches.py` | Bốn API xem điểm và xem gợi ý |
 | `backend/tests/test_embedding.py` | Kiểm thử phần sinh vector |
 | `backend/tests/test_job_skills.py` | Kiểm thử phần đọc kỹ năng của tin |
 | `backend/tests/test_matching.py` | Kiểm thử phần tính điểm |
+| `backend/tests/test_job_embeddings.py` | Kiểm thử phần lưu sẵn vector của tin |
 | `backend/tests/test_job_match_api.py` | Kiểm thử API điểm phù hợp của một tin |
 | `backend/tests/test_job_recommendation_api.py` | Kiểm thử API đề xuất việc làm |
 | `frontend/src/components/JobMatchCard.tsx` | Khối điểm phù hợp ở trang chi tiết việc làm |
@@ -59,6 +62,33 @@ Toàn văn CV và văn bản tin tuyển dụng (tiêu đề, mô tả, yêu c�
 biến thành hai vector, `semantic_score` là cosine giữa hai vector đó, quy về
 thang 0 đến 100.
 
+**Chia đoạn.** Mô hình chỉ đọc khoảng 128 token đầu của mỗi văn bản, chưa tới
+100 từ. Vì vậy cả CV lẫn tin được chia thành các đoạn 80 từ (tối đa 8 đoạn),
+mỗi đoạn sinh một vector, rồi lấy trung bình và chuẩn hóa về độ dài 1. Cách chia
+này dùng chung với bộ phân loại nhóm ngành (`app/industry_features.py`).
+
+**Lưu sẵn vector của tin.** Vector của mỗi tin được sinh một lần, lần đầu tin
+được đem ra chấm, rồi lưu vào bảng `job_embeddings` (`app/job_embeddings.py`).
+Các lần chấm sau chỉ cần sinh vector cho CV rồi nhân với các vector đã lưu, nên
+thời gian chấm gần như không tăng theo số tin. Mỗi vector lưu kèm tên mô hình và
+cách chia đoạn (ví dụ `...MiniLM-L12-v2#chunks-80x8`); đổi mô hình thì vector cũ
+tự được tính lại. Nhà tuyển dụng sửa tin thì vector bị xóa và được sinh lại ở
+lần chấm kế tiếp.
+
+| Cột của `job_embeddings` | Nội dung |
+|---|---|
+| `job_id` | Tin tuyển dụng, mỗi tin một bản ghi |
+| `vector` | 384 số thực 32 bit ghi liền nhau (khoảng 1,5 KB mỗi tin) |
+| `model_name` | Tên mô hình kèm cách chia đoạn |
+| `created_at` | Thời điểm sinh vector |
+
+Sau khi nạp nhiều tin một lúc (ví dụ bằng `seed_jobs.py`), có thể sinh sẵn vector
+cho mọi tin đang tuyển để ứng viên đầu tiên không phải chờ:
+
+```powershell
+.venv\Scripts\python.exe build_job_embeddings.py
+```
+
 Hai biến môi trường điều khiển phần này:
 
 | Biến | Mặc định | Ý nghĩa |
@@ -73,8 +103,9 @@ không hiểu ngữ nghĩa. Điểm sẽ kém chính xác hơn nhưng hệ thố
 bộ kiểm thử chạy ở chế độ này nên không cần tải mô hình và không cần mạng.
 
 Cột `model_name` của mỗi bản ghi `job_matches` luôn ghi tên cách tính đã thực sự
-được dùng, nên nhìn vào dữ liệu là biết điểm đó do mô hình hay do cách dự phòng
-sinh ra.
+được dùng, nên nhìn vào dữ liệu là biết điểm đó do mô hình (có hậu tố
+`#chunks-80x8`) hay do cách dự phòng sinh ra. Ở chế độ dự phòng, bảng
+`job_embeddings` không được dùng và điểm được tính trực tiếp như trước.
 
 ## 4. Điểm kỹ năng
 

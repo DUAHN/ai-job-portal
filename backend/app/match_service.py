@@ -10,8 +10,8 @@ from datetime import datetime, timezone
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app import industry_filter
-from app.matching import match_cv_with_jobs
+from app import industry_filter, job_embeddings
+from app.matching import build_source_text, match_cv_with_jobs
 from app.models import (
     CV,
     CVExtraction,
@@ -147,6 +147,22 @@ def build_job_input(job: Job) -> dict[str, str | None]:
     }
 
 
+# Độ tương đồng ngữ nghĩa giữa CV và các tin, dùng vector đã lưu của tin
+# (app/job_embeddings.py). None nếu chưa dùng được mô hình embedding, khi đó
+# app/matching.py tự tính bằng cách cũ.
+def get_semantic_values(
+    cv: CV,
+    jobs: list[Job],
+    cv_skills: list[str],
+    database_session: Session,
+) -> list[float] | None:
+    return job_embeddings.similarity_scores(
+        build_source_text(cv.extracted_text, cv_skills),
+        jobs,
+        database_session,
+    )
+
+
 # Chấm một CV với nhiều tin cùng lúc rồi lưu tất cả kết quả.
 # Chấm theo lô nhanh hơn nhiều so với gọi từng tin một, vì mô hình sinh
 # vector cho cả danh sách trong một lần.
@@ -165,10 +181,14 @@ def run_matches(
         else get_cv_skills(cv, database_session)
     )
 
+    semantic_values = get_semantic_values(cv, jobs, skills, database_session)
+
     results = match_cv_with_jobs(
         cv.extracted_text,
         skills,
         [build_job_input(job) for job in jobs],
+        semantic_values=semantic_values,
+        model_name=job_embeddings.current_model_name(),
     )
 
     return [

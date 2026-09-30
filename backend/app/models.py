@@ -6,6 +6,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     JSON,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -278,6 +279,33 @@ class JobClassification(Base):
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+
+# Vector ngữ nghĩa của tin tuyển dụng, sinh một lần rồi dùng lại mỗi khi
+# chấm điểm. Nhờ vậy khi tải CV lên chỉ cần sinh vector cho CV.
+class JobEmbedding(Base):
+    __tablename__ = "job_embeddings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    # Mỗi tin giữ một vector mới nhất.
+    job_id: Mapped[int] = mapped_column(
+        ForeignKey("jobs.id"),
+        unique=True,
+        nullable=False,
+    )
+
+    # Các số thực 32 bit ghi liền nhau (app/job_embeddings.py).
+    vector: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+    # Mô hình và cách chia đoạn đã dùng. Khác cấu hình hiện tại thì tính lại.
+    model_name: Mapped[str] = mapped_column(String(200), nullable=False)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
 
 # Kết quả đánh giá mức độ phù hợp giữa một CV và một công việc.
 class JobMatch(Base):

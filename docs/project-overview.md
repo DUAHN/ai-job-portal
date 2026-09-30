@@ -130,6 +130,7 @@ Các bảng đã được thiết kế:
 - `cv_extractions`: kỹ năng, học vấn và kinh nghiệm được trích xuất.
 - `cv_classifications`: nhóm ngành của CV do mô hình phân loại dự đoán.
 - `job_classifications`: nhóm ngành của tin tuyển dụng, dùng để lọc trước khi chấm điểm.
+- `job_embeddings`: vector ngữ nghĩa của tin tuyển dụng, sinh một lần rồi dùng lại khi chấm điểm.
 - `job_matches`: điểm phù hợp, kỹ năng khớp, kỹ năng thiếu và lời giải thích.
 
 - `job_applications`: đơn ứng tuyển của ứng viên và trạng thái xét duyệt.

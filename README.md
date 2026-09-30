@@ -186,6 +186,13 @@ trùng. Xóa toàn bộ tài khoản và tin mẫu:
 .venv\Scripts\python.exe seed_jobs.py --remove
 ```
 
+Sau khi nạp nhiều tin, có thể sinh sẵn vector ngữ nghĩa cho các tin để lần tải CV
+đầu tiên không phải chờ (không bắt buộc, hệ thống tự sinh khi cần):
+
+```powershell
+.venv\Scripts\python.exe build_job_embeddings.py
+```
+
 Chỉ dùng trên database thử nghiệm ở máy. Hệ thống chỉ chấm điểm tối đa 100 tin
 mới nhất, nên không nên nạp quá khoảng 6 tin mỗi nhóm.
 
