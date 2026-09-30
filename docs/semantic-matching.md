@@ -25,8 +25,9 @@ jobs.requirements       ─┘   matching.py      matched_skills
 
 Việc chấm điểm chạy ngay trong request, không chạy nền. Có ba thời điểm:
 
-1. Khi ứng viên tải CV lên: chấm với các tin đang tuyển, tối đa 100 tin, sau khi
-   lọc theo nhóm ngành của CV (xem `docs/industry-classification.md`).
+1. Khi ứng viên tải CV lên: chấm với các tin đang tuyển sau khi lọc theo nhóm
+   ngành của CV (xem `docs/industry-classification.md`), theo hai bước ở mục
+   "Chấm hai bước" bên dưới.
 2. Khi ứng viên mở một tin chưa từng chấm: chấm riêng cặp đó rồi lưu lại.
 3. Khi ứng viên bấm chấm lại hoặc làm mới gợi ý.
 
@@ -45,6 +46,7 @@ Việc chấm điểm chạy ngay trong request, không chạy nền. Có ba th�
 | `backend/tests/test_job_skills.py` | Kiểm thử phần đọc kỹ năng của tin |
 | `backend/tests/test_matching.py` | Kiểm thử phần tính điểm |
 | `backend/tests/test_job_embeddings.py` | Kiểm thử phần lưu sẵn vector của tin |
+| `backend/tests/test_match_top_k.py` | Kiểm thử chấm hai bước |
 | `backend/tests/test_job_match_api.py` | Kiểm thử API điểm phù hợp của một tin |
 | `backend/tests/test_job_recommendation_api.py` | Kiểm thử API đề xuất việc làm |
 | `frontend/src/components/JobMatchCard.tsx` | Khối điểm phù hợp ở trang chi tiết việc làm |
@@ -82,6 +84,23 @@ lần chấm kế tiếp.
 | `model_name` | Tên mô hình kèm cách chia đoạn |
 | `created_at` | Thời điểm sinh vector |
 
+**Chấm hai bước.** Khi tải CV lên hoặc làm mới gợi ý:
+
+1. So vector của CV với vector đã lưu của **mọi** tin đang tuyển qua bộ lọc
+   nhóm ngành. Bước này chỉ là một phép nhân ma trận nên vẫn nhanh khi có hàng
+   nghìn tin.
+2. Lấy `MATCH_TOP_K` tin giống nhất (mặc định 200), tính điểm kỹ năng, điểm tổng
+   và lưu vào `job_matches`. Tin bằng điểm thì tin mới hơn đứng trước.
+
+Điểm của một tin không phụ thuộc vào các tin khác, nên tin được chọn có điểm
+giống hệt khi chấm toàn bộ; bước 1 chỉ quyết định tin nào được lưu. Với CV có độ
+tin cậy thấp (bộ lọc nhóm ngành không bật), hệ thống vẫn xét toàn bộ tin nhưng
+chỉ lưu K tin gần nhất thay vì lưu kết quả cho mọi tin.
+
+Ở chế độ dự phòng (không có mô hình embedding) không có vector để so, hệ thống
+làm như trước: chấm tối đa 100 tin mới nhất qua bộ lọc
+(`MAX_JOBS_WITHOUT_EMBEDDING` trong `match_service.py`).
+
 Sau khi nạp nhiều tin một lúc (ví dụ bằng `seed_jobs.py`), có thể sinh sẵn vector
 cho mọi tin đang tuyển để ứng viên đầu tiên không phải chờ:
 
@@ -95,6 +114,7 @@ Hai biến môi trường điều khiển phần này:
 |---|---|---|
 | `MATCH_EMBEDDING_MODEL` | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | Tên mô hình dùng để sinh vector |
 | `MATCH_USE_EMBEDDING_MODEL` | `1` | Đặt `0` để bỏ qua mô hình và dùng cách dự phòng |
+| `MATCH_TOP_K` | `200` | Số tin giống CV nhất được chấm đầy đủ và lưu ở bước 2 |
 
 **Cách dự phòng.** Nếu không nạp được mô hình vì bất kỳ lý do gì — chưa cài được
 thư viện, chưa tải được mô hình, máy thiếu bộ nhớ — hệ thống tự chuyển sang
@@ -181,7 +201,10 @@ tài khoản đang đăng nhập, không nhận `cv_id` từ người gọi.
 - Số năm kinh nghiệm, mức lương và địa điểm chưa được đưa vào điểm.
 - Tỉ lệ 60/40 do chọn tay, chưa dựa trên dữ liệu gán nhãn.
 - Cột `explanation` do LLM viết khi ứng viên mở một tin, xem `docs/llm-explanation.md`.
-- Mỗi lần chấm giới hạn 100 tin, chưa phù hợp khi hệ thống có rất nhiều tin.
+- Tin nằm ngoài K tin gần nhất không có điểm, nên không hiện trong gợi ý dù
+  điểm kỹ năng của nó có thể cao. Kết quả của các lần chấm trước vẫn được giữ.
+- Mỗi lần xem gợi ý vẫn đọc toàn bộ tin đang tuyển để áp bộ lọc nhóm ngành;
+  với hàng chục nghìn tin nên chuyển sang thư viện tìm kiếm vector chuyên dụng.
 
 ## 8. Hướng nâng cấp
 

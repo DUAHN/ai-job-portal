@@ -311,7 +311,8 @@ Hệ thống chấm mức độ phù hợp giữa CV của ứng viên và tin t
 | `model_name` | Tên cách tính đã dùng, ví dụ tên mô hình sinh vector |
 
 Điểm được chấm ở ba thời điểm: khi ứng viên tải CV lên thì chấm với toàn bộ tin
-đang tuyển (tối đa 100 tin) để có sẵn danh sách đề xuất; khi ứng viên mở một tin
+đang tuyển để có sẵn danh sách đề xuất (so vector với mọi tin, rồi chỉ chấm đầy
+đủ và lưu `MATCH_TOP_K` tin gần nhất, mặc định 200; xem `docs/semantic-matching.md`); khi ứng viên mở một tin
 chưa từng chấm; và khi ứng viên bấm chấm lại hoặc làm mới gợi ý.
 
 Chỉ tin đang tuyển của nhà tuyển dụng còn hoạt động mới được chấm và mới hiện

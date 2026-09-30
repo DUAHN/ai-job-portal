@@ -193,8 +193,9 @@ Sau khi nạp nhiều tin, có thể sinh sẵn vector ngữ nghĩa cho các tin
 .venv\Scripts\python.exe build_job_embeddings.py
 ```
 
-Chỉ dùng trên database thử nghiệm ở máy. Hệ thống chỉ chấm điểm tối đa 100 tin
-mới nhất, nên không nên nạp quá khoảng 6 tin mỗi nhóm.
+Chỉ dùng trên database thử nghiệm ở máy. Hệ thống so CV với mọi tin đang tuyển
+rồi chỉ chấm đầy đủ `MATCH_TOP_K` tin gần nhất (mặc định 200), nên nạp nhiều tin
+không làm việc tải CV chậm đi đáng kể.
 
 ## Kiểm thử
 

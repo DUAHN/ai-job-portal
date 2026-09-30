@@ -91,6 +91,11 @@ MATCH_USE_EMBEDDING_MODEL = os.getenv(
     "1",
 ).strip().lower() not in {"0", "false", "no"}
 
+# Chấm hai bước: so vector của CV với mọi tin đang tuyển (đã qua bộ lọc nhóm
+# ngành), chỉ lấy chừng này tin giống nhất để tính điểm kỹ năng, điểm tổng và
+# lưu kết quả. Chỉ áp dụng khi dùng được mô hình embedding.
+MATCH_TOP_K = max(1, int(os.getenv("MATCH_TOP_K", "200")))
+
 
 # ---- Phân loại nhóm ngành của CV ----
 

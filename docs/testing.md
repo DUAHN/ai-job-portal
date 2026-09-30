@@ -15,7 +15,7 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-Toàn bộ 484 kiểm thử backend phải pass, lint không báo lỗi và build thành công
+Toàn bộ 494 kiểm thử backend phải pass, lint không báo lỗi và build thành công
 trước khi commit.
 
 ## Cách tổ chức
@@ -66,6 +66,7 @@ vào `backend/uploads/`.
 | `test_job_skills.py` | 9 | Đọc kỹ năng từ phần yêu cầu và phần mô tả; không trả về kỹ năng trùng; tin không nêu công nghệ; văn bản rỗng và `None`; chỉ nhận kỹ năng có trong từ điển; giới hạn số kỹ năng; ghép các phần của tin thành một chuỗi |
 | `test_matching.py` | 14 | Kết quả có đủ các trường; điểm trong khoảng 0 đến 100; tin đúng ngành cao điểm hơn tin khác ngành; kỹ năng khớp và còn thiếu; khớp đủ và không khớp kỹ năng nào; tin không nêu công nghệ; CV chưa trích xuất; CV không có chữ; chấm nhiều tin cùng lúc cho kết quả như chấm từng tin; danh sách tin rỗng; kỹ năng viết hoa thường khác nhau |
 | `test_job_embeddings.py` | 18 | Không có mô hình embedding thì không dùng bảng vector và chấm như cũ; tên cấu hình gồm cách chia đoạn; vector sinh một lần rồi dùng lại; vector lưu khớp cách chia đoạn; vector của mô hình khác được tính lại; sinh theo từng lô; điểm là cosine của vector đã lưu; văn bản rỗng; mô hình lỗi trả `None`; tải CV dùng vector đã lưu; CV thứ hai không sinh lại vector của tin; sửa tin xóa vector; điểm một tin khớp điểm trong danh sách; `matching.py` nhận điểm tính sẵn và từ chối sai số phần tử; script sinh sẵn vector và dừng khi không có mô hình |
+| `test_match_top_k.py` | 10 | `MATCH_TOP_K` mặc định 200; lấy mọi tin đang tuyển; chỉ K tin giống CV nhất được chấm; tin cũ nhất vẫn được chọn nếu giống nhất; có mô hình thì không giới hạn 100 tin mới nhất; không có mô hình thì chấm tin mới nhất như cũ; điểm của tin được chọn giống khi chấm toàn bộ; bằng điểm thì tin mới hơn đứng trước; danh sách gợi ý gồm đúng K tin, xếp theo điểm; làm mới không tạo trùng |
 | `test_job_match_api.py` | 16 | Trả về đủ các trường; kỹ năng khớp và còn thiếu; kết quả được lưu và dùng lại; chấm lại không tạo thêm bản ghi; chưa có CV, chưa có hồ sơ; tin không tồn tại, tin tạm dừng, doanh nghiệp bị khóa; CV không có chữ; sai vai trò; chưa đăng nhập; mỗi ứng viên chỉ thấy kết quả của CV mình; tải CV mới, xóa CV và trích xuất lại thì kết quả cũ bị thay hoặc xóa |
 | `test_job_recommendation_api.py` | 19 | Tải CV lên là có ngay danh sách gợi ý; tin đúng ngành đứng đầu; mỗi gợi ý đủ thông tin hiển thị; giới hạn số lượng và giá trị `limit` sai; tin đăng sau được chấm bổ sung; tin tạm dừng và doanh nghiệp bị khóa không hiện; chạy lại không tạo thêm bản ghi; tải CV mới thì gợi ý được chấm lại; chưa có CV, chưa có hồ sơ; không có tin nào; sai vai trò; chưa đăng nhập; phân trang: tổng là tổng số tin gợi ý, các trang không trùng tin và giữ thứ tự điểm, trang vượt quá trả rỗng, mặc định 10 tin mỗi trang, tham số sai bị từ chối, làm mới gợi ý trả đúng trang |
 | `test_industry_data.py` | 30 | 24 nhãn ngành và tên tiếng Việt; chuẩn hóa nhãn; làm sạch văn bản bỏ email, link, số điện thoại nhưng giữ khoảng năm; đọc file Kaggle kể cả ô rất dài và sai cột; loại nhãn lạ, CV quá ngắn, CV trùng; chia tập giữ tỉ lệ ngành, không chồng lấn, lặp lại được; ghi và đọc lại file; tập CV tiếng Việt từ PDF và TXT, không lộ tên file, báo đúng dòng lỗi; script chuẩn bị dữ liệu chạy trọn vẹn trên thư mục tạm |
