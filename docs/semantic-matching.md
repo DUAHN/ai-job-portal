@@ -47,6 +47,8 @@ Việc chấm điểm chạy ngay trong request, không chạy nền. Có ba th�
 | `backend/tests/test_matching.py` | Kiểm thử phần tính điểm |
 | `backend/tests/test_job_embeddings.py` | Kiểm thử phần lưu sẵn vector của tin |
 | `backend/tests/test_match_top_k.py` | Kiểm thử chấm hai bước |
+| `backend/ml/compare_semantic_scoring.py` | So sánh điểm ngữ nghĩa cách cũ và cách chia đoạn |
+| `backend/tests/test_semantic_comparison.py` | Kiểm thử script so sánh |
 | `backend/tests/test_job_match_api.py` | Kiểm thử API điểm phù hợp của một tin |
 | `backend/tests/test_job_recommendation_api.py` | Kiểm thử API đề xuất việc làm |
 | `frontend/src/components/JobMatchCard.tsx` | Khối điểm phù hợp ở trang chi tiết việc làm |
@@ -100,6 +102,16 @@ chỉ lưu K tin gần nhất thay vì lưu kết quả cho mọi tin.
 Ở chế độ dự phòng (không có mô hình embedding) không có vector để so, hệ thống
 làm như trước: chấm tối đa 100 tin mới nhất qua bộ lọc
 (`MAX_JOBS_WITHOUT_EMBEDDING` trong `match_service.py`).
+
+**Đo tác động của cách chia đoạn.** Chia đoạn làm điểm ngữ nghĩa thay đổi, thường
+là tăng đều. Script `ml/compare_semantic_scoring.py` chấm cùng một bộ CV (tập kiểm
+thử Kaggle, thêm CV tiếng Việt nếu có) với các tin VietJobs bằng cả hai cách, rồi
+đo khoảng cách điểm giữa tin cùng ngành và khác ngành, AUC, P@10 và MRR. Kết quả
+ở `docs/semantic-scoring-comparison.md`.
+
+```powershell
+.venv\Scripts\python.exe -m ml.compare_semantic_scoring
+```
 
 Sau khi nạp nhiều tin một lúc (ví dụ bằng `seed_jobs.py`), có thể sinh sẵn vector
 cho mọi tin đang tuyển để ứng viên đầu tiên không phải chờ:

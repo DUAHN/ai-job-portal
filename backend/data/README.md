@@ -109,3 +109,10 @@ Script ghi kết quả chi tiết vào `backend/data/job_eval/` (không commit).
 
 Script `ml/train_job_classifier.py` dùng cùng file VietJobs, lưu vector đã sinh
 vào `backend/data/job_eval/embeddings-*.npz` để các lần chạy sau nhanh hơn.
+
+## So sánh điểm ngữ nghĩa
+
+Script `ml/compare_semantic_scoring.py` cần `processed/test.csv` (chạy
+`ml.prepare_data` trước) và file VietJobs trong `raw/vietjobs/`. Kết quả chi tiết
+ghi vào `backend/data/semantic_eval/results.json` (không commit), báo cáo số liệu
+ở `docs/semantic-scoring-comparison.md`.
