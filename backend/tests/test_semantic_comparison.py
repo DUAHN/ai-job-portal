@@ -207,3 +207,71 @@ def test_main_stops_without_vietjobs(paths, monkeypatch, capsys):
 
     assert compare.main([]) == 1
     assert "VietJobs" in capsys.readouterr().out
+
+
+# ---- Điểm tổng ----
+
+
+def test_overall_matrix_follows_matching_formula():
+    semantic = np.array([[50.0, 50.0]])
+    skills = np.array([[1.0, 1.0]])
+    has_skills = np.array([True, False])
+
+    overall = compare.overall_matrix(semantic, skills, has_skills)
+
+    assert overall.tolist() == [[70.0, 50.0]]
+
+
+def test_skill_matrix_reads_cv_and_job_skills():
+    cvs = [{"text": "Kỹ năng: Python, SQL"}, {"text": "Nấu ăn, quản lý bếp"}]
+    jobs = [
+        {"description": "", "requirements": "Yêu cầu Python và SQL"},
+        {"description": "Phục vụ khách", "requirements": ""},
+    ]
+
+    values, has_skills = compare.skill_matrix(cvs, jobs)
+
+    assert has_skills.tolist() == [True, False]
+    assert values[0, 0] == 1.0
+    assert values[1, 0] == 0.0
+
+
+def test_equivalent_thresholds_keep_share_of_pairs():
+    old = np.arange(100, dtype=float)       # 25% cặp từ 75 trở lên
+    new = np.arange(100, dtype=float) + 10  # cùng thứ tự, nâng đều 10 điểm
+
+    rows = compare.equivalent_thresholds(old, new)
+
+    assert [row["threshold"] for row in rows] == [75.0, 50.0, 30.0]
+    assert rows[0]["old_share"] == 0.25
+    assert rows[0]["new_share"] == 0.35
+    assert rows[0]["equivalent"] == pytest.approx(85, abs=1)
+    assert rows[1]["equivalent"] == pytest.approx(60, abs=1)
+
+
+def test_equivalent_threshold_unknown_when_nobody_reached_it():
+    rows = compare.equivalent_thresholds(np.array([10.0, 20.0]), np.array([30.0, 40.0]))
+
+    assert rows[0]["equivalent"] is None
+
+
+def test_load_jobs_keeps_description_and_requirements(paths):
+    jobs = compare.load_jobs(compare.read_vietjobs(paths["jobs"]), per_domain=2)
+
+    assert all("description" in job and "requirements" in job for job in jobs)
+    assert all(job["description"] for job in jobs)
+
+
+def test_report_has_overall_section(paths, monkeypatch, capsys):
+    install_fake_encoder(monkeypatch)
+
+    assert compare.main(["--file", str(paths["jobs"]), "--jobs-per-domain", "4"]) == 0
+
+    report = compare.REPORT_PATH.read_text(encoding="utf-8")
+    output = capsys.readouterr().out
+
+    assert "Điểm tổng (có tính kỹ năng)" in report
+    assert "Ngưỡng tương đương" in report
+    assert "Giới hạn" in report
+    assert "AUC điểm tổng" in output
+    assert "Ngưỡng 75 tương đương" in output

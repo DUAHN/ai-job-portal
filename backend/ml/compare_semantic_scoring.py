@@ -49,9 +49,11 @@ from pathlib import Path
 
 import numpy as np
 
-from app import config, embedding, industry_features
+from app import config, embedding, industry_features, matching
+from app.cv_extract import extract_from_text
 from app.industry_labels import label_display_name
 from app.job_domains import DOMAIN_LABELS, DOMAIN_NAMES
+from app.job_skills import extract_job_skills
 from ml import dataset
 from ml.evaluate_job_classification import VIETJOBS_DIR, find_vietjobs_file, read_vietjobs
 from ml.train_job_classifier import DEFAULT_PER_DOMAIN, build_records, cap_per_domain
@@ -137,8 +139,15 @@ def load_jobs(rows: list[dict[str, str]], per_domain: int | None) -> list[dict[s
     records = cap_per_domain(records, DEFAULT_PER_DOMAIN)
     _train, test = dataset.split_records(records)
     evaluated = [record for record in test if DOMAIN_LABELS.get(record["label"])]
+    jobs = sample_per_label(evaluated, per_domain)
 
-    return sample_per_label(evaluated, per_domain)
+    # Giữ riêng mô tả và yêu cầu để đọc kỹ năng giống hệ thống thật.
+    for job in jobs:
+        row = rows[int(job["id"].split("-", 1)[1]) - 1]
+        job["description"] = row.get("description") or ""
+        job["requirements"] = row.get("requirements_text") or ""
+
+    return jobs
 
 
 def is_relevant(cv_label: str, job_domain: str) -> bool:
@@ -189,6 +198,61 @@ def embed_new(texts: list[str]) -> np.ndarray | None:
 # Điểm ngữ nghĩa của mọi cặp CV và tin, thang 0 đến 100 như job_matches.
 def score_matrix(cv_vectors: np.ndarray, job_vectors: np.ndarray) -> np.ndarray:
     return np.clip(cv_vectors @ job_vectors.T, 0.0, 1.0) * 100
+
+
+# ---- Điểm tổng ----
+
+
+# Điểm kỹ năng (0 đến 1) của mọi cặp và tin nào có kỹ năng, đọc giống hệ thống
+# thật: kỹ năng CV bằng app/cv_extract.py, kỹ năng tin bằng app/job_skills.py.
+def skill_matrix(
+    cvs: list[dict[str, str]],
+    jobs: list[dict[str, str]],
+) -> tuple[np.ndarray, np.ndarray]:
+    cv_skills = [extract_from_text(cv["text"])["skills"] for cv in cvs]
+    job_skills = [
+        extract_job_skills(job.get("requirements"), job.get("description"))
+        for job in jobs
+    ]
+    values = np.array([
+        [matching.compare_skills(skills, own)[0] for skills in job_skills]
+        for own in cv_skills
+    ]).reshape(len(cvs), len(jobs))
+    has_skills = np.array([bool(skills) for skills in job_skills])
+
+    return values, has_skills
+
+
+# Điểm tổng thang 0 đến 100, cùng công thức với app/matching.py: tin không nêu
+# kỹ năng nào thì lấy trọn điểm ngữ nghĩa.
+def overall_matrix(semantic: np.ndarray, skills: np.ndarray, has_skills: np.ndarray) -> np.ndarray:
+    combined = semantic * matching.SEMANTIC_WEIGHT + skills * 100 * matching.SKILL_WEIGHT
+
+    return np.where(has_skills[None, :], combined, semantic)
+
+
+# Ngưỡng mới tương đương mỗi ngưỡng cũ: ngưỡng mà tỉ lệ cặp đạt được bằng
+# đúng tỉ lệ cặp đạt ngưỡng cũ với cách tính cũ. Dùng ngưỡng này thì số tin
+# được gắn mỗi nhãn giữ như trước khi đổi cách tính.
+def equivalent_thresholds(old: np.ndarray, new: np.ndarray) -> list[dict[str, float | None]]:
+    rows: list[dict[str, float | None]] = []
+    ordered = np.sort(new)[::-1]
+
+    for low, _name in BANDS[:-1]:
+        reached = int((old >= low).sum())
+        share = reached / len(old) if len(old) else 0.0
+
+        # Điểm của cặp thứ `reached` khi xếp giảm dần theo cách mới.
+        equivalent = float(ordered[reached - 1]) if reached else None
+
+        rows.append({
+            "threshold": float(low),
+            "old_share": share,
+            "new_share": float((new >= low).mean()),
+            "equivalent": equivalent,
+        })
+
+    return rows
 
 
 # ---- Chỉ số ----
@@ -297,10 +361,51 @@ def summarize_by_label(
     return result
 
 
+# Chỉ số trên điểm tổng của một nhóm CV, kèm ngưỡng tương đương.
+def summarize_overall(
+    overall: dict[str, np.ndarray],
+    has_skills: np.ndarray,
+    cvs: list[dict[str, str]],
+    jobs: list[dict[str, str]],
+    indexes: list[int],
+) -> dict[str, object]:
+    methods = {
+        method: summarize(matrix, cvs, jobs, indexes)
+        for method, matrix in overall.items()
+    }
+
+    # Tin khác ngành không nêu kỹ năng: điểm tổng lấy trọn điểm ngữ nghĩa,
+    # nên đây là nhóm dễ bị gắn nhãn cao nhất khi điểm ngữ nghĩa tăng.
+    no_skill: dict[str, dict[str, float]] = {}
+
+    for method, matrix in overall.items():
+        values = [
+            matrix[index, position]
+            for index in indexes
+            for position, job in enumerate(jobs)
+            if not has_skills[position] and not is_relevant(cvs[index]["label"], job["label"])
+        ]
+
+        if values:
+            no_skill[method] = band_shares(np.array(values))
+
+    return {
+        "methods": methods,
+        "no_skill_irrelevant_bands": no_skill,
+        "jobs_without_skills": float((~has_skills).mean()),
+        "thresholds": equivalent_thresholds(
+            overall[METHOD_OLD][indexes].ravel(),
+            overall[METHOD_NEW][indexes].ravel(),
+        ),
+    }
+
+
 def compare(
     cvs: list[dict[str, str]],
     jobs: list[dict[str, str]],
     matrices: dict[str, np.ndarray],
+    overall: dict[str, np.ndarray] | None = None,
+    has_skills: np.ndarray | None = None,
 ) -> dict[str, object]:
     groups: dict[str, dict[str, object]] = {}
 
@@ -322,6 +427,9 @@ def compare(
             "methods": methods,
             "by_label": summarize_by_label(matrices, cvs, jobs, indexes),
         }
+
+        if overall is not None and has_skills is not None:
+            groups[group]["overall"] = summarize_overall(overall, has_skills, cvs, jobs, indexes)
 
     return groups
 
@@ -398,9 +506,9 @@ def method_table(methods: dict[str, dict[str, object]]) -> list[str]:
     return lines
 
 
-def band_table(methods: dict[str, dict[str, object]]) -> list[str]:
+def band_table(methods: dict[str, dict[str, object]], title: str = "Mức điểm ngữ nghĩa") -> list[str]:
     lines = [
-        "| Mức điểm ngữ nghĩa | Cùng ngành, cũ | Cùng ngành, mới | Khác ngành, cũ | Khác ngành, mới |",
+        f"| {title} | Cùng ngành, cũ | Cùng ngành, mới | Khác ngành, cũ | Khác ngành, mới |",
         "|---|---:|---:|---:|---:|",
     ]
 
@@ -411,6 +519,64 @@ def band_table(methods: dict[str, dict[str, object]]) -> list[str]:
             for method in (METHOD_OLD, METHOD_NEW)
         ]
         lines.append(f"| {name} | " + " | ".join(percent(value) for value in values) + " |")
+
+    return lines
+
+
+def threshold_table(rows: list[dict[str, float | None]]) -> list[str]:
+    lines = [
+        "| Ngưỡng hiện tại | Tỉ lệ cặp đạt, cũ | Tỉ lệ cặp đạt, mới | Ngưỡng mới tương đương |",
+        "|---:|---:|---:|---:|",
+    ]
+
+    for row in rows:
+        equivalent = "không xác định" if row["equivalent"] is None else number(row["equivalent"])
+        lines.append(
+            f"| {row['threshold']:.0f} | {percent(row['old_share'])} | {percent(row['new_share'])} | {equivalent} |"
+        )
+
+    return lines
+
+
+def overall_section(data: dict[str, object]) -> list[str]:
+    methods = data["methods"]
+    lines = [
+        "",
+        "### Điểm tổng (có tính kỹ năng)",
+        "",
+        "Điểm tổng = 60% điểm ngữ nghĩa + 40% điểm kỹ năng, riêng tin không nêu kỹ năng "
+        f"nào thì lấy trọn điểm ngữ nghĩa ({percent(data['jobs_without_skills'])} số tin). "
+        "Đây là điểm giao diện dùng để gắn nhãn.",
+        "",
+        *method_table(methods),
+        "",
+        *band_table(methods, "Mức điểm tổng"),
+    ]
+
+    no_skill = data["no_skill_irrelevant_bands"]
+
+    if METHOD_OLD in no_skill and METHOD_NEW in no_skill:
+        lines += [
+            "",
+            "Riêng tin khác ngành không nêu kỹ năng:",
+            "",
+            "| Mức điểm tổng | Cũ | Mới |",
+            "|---|---:|---:|",
+            *[
+                f"| {name} | {percent(no_skill[METHOD_OLD][name])} | {percent(no_skill[METHOD_NEW][name])} |"
+                for _low, name in BANDS
+            ],
+        ]
+
+    lines += [
+        "",
+        "#### Ngưỡng tương đương",
+        "",
+        "Ngưỡng mới mà tỉ lệ cặp đạt được bằng tỉ lệ đạt ngưỡng hiện tại với cách cũ. "
+        "Dùng các ngưỡng này thì số tin được gắn mỗi nhãn giữ như trước khi đổi cách tính.",
+        "",
+        *threshold_table(data["thresholds"]),
+    ]
 
     return lines
 
@@ -472,8 +638,9 @@ def build_report(meta: dict[str, object], groups: dict[str, object]) -> str:
             "cũng dồn lên mức cao thì nên nâng ngưỡng hiển thị.",
             "",
             *band_table(methods),
+            *(overall_section(data["overall"]) if "overall" in data else []),
             "",
-            "### Theo ngành của CV",
+            "### Theo ngành của CV (điểm ngữ nghĩa)",
             "",
             *label_table(data["by_label"]),
         ]
@@ -487,6 +654,17 @@ def build_report(meta: dict[str, object], groups: dict[str, object]) -> str:
             "khác ngôn ngữ. Khi có CV tiếng Việt trong `data/private/`, script tự đo "
             "thêm nhóm đó, sát với cách hệ thống được dùng thực tế hơn.",
         ]
+
+    lines += [
+        "",
+        "## Giới hạn",
+        "",
+        "- Văn bản CV trong tập dữ liệu đã được gộp dòng khi chuẩn bị, nên phần trích "
+        "xuất có thể nhận ít kỹ năng hơn khi đọc CV gốc; điểm kỹ năng ở đây có thể thấp "
+        "hơn thực tế.",
+        "- Số CV mỗi ngành nhỏ, nên chỉ nên dựa vào các con số tổng, không kết luận "
+        "theo từng ngành.",
+    ]
 
     return "\n".join(lines) + "\n"
 
@@ -553,7 +731,14 @@ def main(argv: list[str] | None = None) -> int:
 
         matrices[method] = score_matrix(cv_vectors, job_vectors)
 
-    groups = compare(cvs, jobs, matrices)
+    print("Đọc kỹ năng của CV và tin...")
+    skills, has_skills = skill_matrix(cvs, jobs)
+    overall = {
+        method: overall_matrix(matrix, skills, has_skills)
+        for method, matrix in matrices.items()
+    }
+
+    groups = compare(cvs, jobs, matrices, overall, has_skills)
 
     if not groups:
         print("Không có CV nào đo được (cần CV có cả tin cùng ngành và khác ngành).")
@@ -583,6 +768,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  Khoảng cách: cũ {number(old['gap'])}, mới {number(new['gap'])}")
         print(f"  AUC:         cũ {old['auc']:.3f}, mới {new['auc']:.3f}")
         print(f"  P@{TOP_N}:        cũ {percent(old['precision_at_n'])}, mới {percent(new['precision_at_n'])}")
+
+        overall_methods = data["overall"]["methods"]
+        print(
+            f"  AUC điểm tổng: cũ {overall_methods[METHOD_OLD]['auc']:.3f}, "
+            f"mới {overall_methods[METHOD_NEW]['auc']:.3f}"
+        )
+
+        for row in data["overall"]["thresholds"]:
+            equivalent = "-" if row["equivalent"] is None else number(row["equivalent"])
+            print(f"  Ngưỡng {row['threshold']:.0f} tương đương ngưỡng mới {equivalent}")
 
     print(f"\nBáo cáo: {REPORT_PATH}")
 

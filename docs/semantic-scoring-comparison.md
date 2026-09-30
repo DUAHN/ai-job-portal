@@ -2,11 +2,11 @@
 
 Tài liệu do `ml/compare_semantic_scoring.py` tạo ra, chỉ gồm số liệu, không có nội dung CV.
 
-- Thời điểm chạy: 2026-09-30 10:38 UTC
+- Thời điểm chạy: 2026-09-30 10:46 UTC
 - Mô hình embedding: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`
 - Số tin: 260 (phần kiểm thử VietJobs, tối đa 20 tin mỗi nhóm nghề, 13 nhóm)
 - Số CV tiếng Anh: tối đa 5 CV mỗi ngành từ tập kiểm thử Kaggle
-- Thời gian sinh vector: cũ 8.5 giây, mới 33.9 giây
+- Thời gian sinh vector: cũ 8.6 giây, mới 33.4 giây
 
 Tin "cùng ngành" là tin có nhóm nghề chứa ngành của CV (bảng ánh xạ trong `app/job_domains.py`). Chỉ so điểm ngữ nghĩa; điểm kỹ năng không đổi giữa hai cách.
 
@@ -41,7 +41,46 @@ Tỉ lệ cặp CV và tin rơi vào từng mức, tính trên điểm ngữ ngh
 | 30 đến dưới 50 | 56.2% | 33.5% | 53.4% | 47.4% |
 | Dưới 30 | 24.5% | 4.0% | 37.7% | 7.7% |
 
-### Theo ngành của CV
+### Điểm tổng (có tính kỹ năng)
+
+Điểm tổng = 60% điểm ngữ nghĩa + 40% điểm kỹ năng, riêng tin không nêu kỹ năng nào thì lấy trọn điểm ngữ nghĩa (27.7% số tin). Đây là điểm giao diện dùng để gắn nhãn.
+
+| Chỉ số | Cũ: nguyên văn bản | Mới: chia đoạn 80 từ | Chênh lệch |
+|---|---:|---:|---:|
+| Điểm TB tin cùng ngành | 37.4 | 48.0 | +10.6 |
+| Điểm TB tin khác ngành | 32.6 | 42.6 | +10.0 |
+| Khoảng cách | 4.7 | 5.4 | +0.7 |
+| AUC | 0.595 | 0.600 | +0.005 |
+| P@10 | 16.6% | 18.7% | +2.0 điểm % |
+| MRR | 0.395 | 0.442 | +0.047 |
+
+| Mức điểm tổng | Cùng ngành, cũ | Cùng ngành, mới | Khác ngành, cũ | Khác ngành, mới |
+|---|---:|---:|---:|---:|
+| Từ 75 | 0.7% | 8.2% | 0.3% | 4.0% |
+| 50 đến dưới 75 | 22.6% | 36.3% | 15.9% | 28.0% |
+| 30 đến dưới 50 | 39.3% | 39.4% | 32.4% | 41.3% |
+| Dưới 30 | 37.3% | 16.2% | 51.3% | 26.8% |
+
+Riêng tin khác ngành không nêu kỹ năng:
+
+| Mức điểm tổng | Cũ | Mới |
+|---|---:|---:|
+| Từ 75 | 0.0% | 0.4% |
+| 50 đến dưới 75 | 7.1% | 39.4% |
+| 30 đến dưới 50 | 52.7% | 51.3% |
+| Dưới 30 | 40.2% | 8.9% |
+
+#### Ngưỡng tương đương
+
+Ngưỡng mới mà tỉ lệ cặp đạt được bằng tỉ lệ đạt ngưỡng hiện tại với cách cũ. Dùng các ngưỡng này thì số tin được gắn mỗi nhãn giữ như trước khi đổi cách tính.
+
+| Ngưỡng hiện tại | Tỉ lệ cặp đạt, cũ | Tỉ lệ cặp đạt, mới | Ngưỡng mới tương đương |
+|---:|---:|---:|---:|
+| 75 | 0.4% | 4.3% | 83.1 |
+| 50 | 16.8% | 33.0% | 61.6 |
+| 30 | 49.8% | 74.1% | 40.7 |
+
+### Theo ngành của CV (điểm ngữ nghĩa)
 
 | Ngành CV | Số CV | AUC cũ | AUC mới | Khoảng cách cũ | Khoảng cách mới |
 |---|---:|---:|---:|---:|---:|
@@ -99,7 +138,46 @@ Tỉ lệ cặp CV và tin rơi vào từng mức, tính trên điểm ngữ ngh
 | 30 đến dưới 50 | 54.9% | 38.3% | 40.7% | 56.6% |
 | Dưới 30 | 30.5% | 13.0% | 55.4% | 24.7% |
 
-### Theo ngành của CV
+### Điểm tổng (có tính kỹ năng)
+
+Điểm tổng = 60% điểm ngữ nghĩa + 40% điểm kỹ năng, riêng tin không nêu kỹ năng nào thì lấy trọn điểm ngữ nghĩa (27.7% số tin). Đây là điểm giao diện dùng để gắn nhãn.
+
+| Chỉ số | Cũ: nguyên văn bản | Mới: chia đoạn 80 từ | Chênh lệch |
+|---|---:|---:|---:|
+| Điểm TB tin cùng ngành | 29.4 | 37.6 | +8.2 |
+| Điểm TB tin khác ngành | 22.5 | 29.5 | +7.0 |
+| Khoảng cách | 6.9 | 8.1 | +1.2 |
+| AUC | 0.669 | 0.681 | +0.012 |
+| P@10 | 25.6% | 29.8% | +4.2 điểm % |
+| MRR | 0.513 | 0.626 | +0.112 |
+
+| Mức điểm tổng | Cùng ngành, cũ | Cùng ngành, mới | Khác ngành, cũ | Khác ngành, mới |
+|---|---:|---:|---:|---:|
+| Từ 75 | 0.3% | 1.9% | 0.0% | 0.1% |
+| 50 đến dưới 75 | 10.5% | 20.2% | 3.6% | 8.0% |
+| 30 đến dưới 50 | 30.4% | 43.7% | 17.6% | 33.1% |
+| Dưới 30 | 58.8% | 34.2% | 78.9% | 58.7% |
+
+Riêng tin khác ngành không nêu kỹ năng:
+
+| Mức điểm tổng | Cũ | Mới |
+|---|---:|---:|
+| Từ 75 | 0.0% | 0.1% |
+| 50 đến dưới 75 | 4.0% | 16.3% |
+| 30 đến dưới 50 | 37.2% | 55.6% |
+| Dưới 30 | 58.8% | 28.0% |
+
+#### Ngưỡng tương đương
+
+Ngưỡng mới mà tỉ lệ cặp đạt được bằng tỉ lệ đạt ngưỡng hiện tại với cách cũ. Dùng các ngưỡng này thì số tin được gắn mỗi nhãn giữ như trước khi đổi cách tính.
+
+| Ngưỡng hiện tại | Tỉ lệ cặp đạt, cũ | Tỉ lệ cặp đạt, mới | Ngưỡng mới tương đương |
+|---:|---:|---:|---:|
+| 75 | 0.0% | 0.3% | 82.8 |
+| 50 | 4.2% | 9.3% | 59.0 |
+| 30 | 22.8% | 43.3% | 38.4 |
+
+### Theo ngành của CV (điểm ngữ nghĩa)
 
 | Ngành CV | Số CV | AUC cũ | AUC mới | Khoảng cách cũ | Khoảng cách mới |
 |---|---:|---:|---:|---:|---:|
@@ -127,3 +205,8 @@ Tỉ lệ cặp CV và tin rơi vào từng mức, tính trên điểm ngữ ngh
 | Quan hệ công chúng | 2 | 0.751 | 0.815 | 8.6 | 10.8 |
 | Bán hàng | 2 | 0.721 | 0.649 | 7.7 | 5.3 |
 | Giáo dục | 2 | 0.908 | 0.904 | 23.3 | 20.9 |
+
+## Giới hạn
+
+- Văn bản CV trong tập dữ liệu đã được gộp dòng khi chuẩn bị, nên phần trích xuất có thể nhận ít kỹ năng hơn khi đọc CV gốc; điểm kỹ năng ở đây có thể thấp hơn thực tế.
+- Số CV mỗi ngành nhỏ, nên chỉ nên dựa vào các con số tổng, không kết luận theo từng ngành.

@@ -106,8 +106,10 @@ làm như trước: chấm tối đa 100 tin mới nhất qua bộ lọc
 **Đo tác động của cách chia đoạn.** Chia đoạn làm điểm ngữ nghĩa thay đổi, thường
 là tăng đều. Script `ml/compare_semantic_scoring.py` chấm cùng một bộ CV (tập kiểm
 thử Kaggle, thêm CV tiếng Việt nếu có) với các tin VietJobs bằng cả hai cách, rồi
-đo khoảng cách điểm giữa tin cùng ngành và khác ngành, AUC, P@10 và MRR. Kết quả
-ở `docs/semantic-scoring-comparison.md`.
+đo khoảng cách điểm giữa tin cùng ngành và khác ngành, AUC, P@10 và MRR, trên cả
+điểm ngữ nghĩa lẫn điểm tổng (có tính kỹ năng). Script cũng tính **ngưỡng tương
+đương**: ngưỡng mới giữ nguyên tỉ lệ cặp đạt mỗi mức 75/50/30 như trước khi đổi
+cách tính. Kết quả ở `docs/semantic-scoring-comparison.md`.
 
 ```powershell
 .venv\Scripts\python.exe -m ml.compare_semantic_scoring
