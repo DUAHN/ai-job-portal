@@ -58,7 +58,7 @@ backend, xóa `backend/job_portal.db`, khởi động lại backend.
 - [ ] Bấm Back: quay lại kết quả trước đó, ô tìm kiếm khớp lại
 - [ ] Bấm Xóa bộ lọc: về danh sách đầy đủ, ô tìm kiếm trống
 - [ ] Từ khóa không khớp gì: hiện thông báo không tìm thấy kèm nút xóa bộ lọc
-- [ ] Với hơn 10 tin: hiện phân trang, Trang sau hoạt động, nút bị khóa ở trang cuối
+- [ ] Với hơn 5 tin: hiện phân trang, Trang sau hoạt động, nút bị khóa ở trang cuối
 - [ ] Sao chép địa chỉ có bộ lọc, mở ở tab mới: ra đúng kết quả đó
 
 ## 6. Ứng tuyển

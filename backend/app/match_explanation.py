@@ -57,18 +57,25 @@ class ExplanationInput:
     job_requirements: str = ""
 
 
-# Mức phù hợp bằng chữ, cùng ngưỡng với giao diện (frontend/src/lib/matchScore.ts).
+# Ngưỡng điểm tổng của từng mức, phải trùng với frontend/src/lib/matchScore.ts.
+# Chọn theo bảng "Ngưỡng tương đương" trong docs/semantic-scoring-comparison.md:
+# cách tính điểm ngữ nghĩa chia đoạn làm điểm tổng tăng khoảng 8 đến 10 điểm,
+# nên ngưỡng cũ 75/50/30 được nâng lên 80/60/40 để giữ ý nghĩa của các nhãn.
+SCORE_LEVELS = (
+    (80, "Rất phù hợp"),
+    (60, "Phù hợp"),
+    (40, "Phù hợp một phần"),
+)
+LOWEST_LEVEL = "Ít phù hợp"
+
+
+# Mức phù hợp bằng chữ, cùng ngưỡng với giao diện.
 def score_level(score: float) -> str:
-    if score >= 75:
-        return "Rất phù hợp"
+    for threshold, level in SCORE_LEVELS:
+        if score >= threshold:
+            return level
 
-    if score >= 50:
-        return "Phù hợp"
-
-    if score >= 30:
-        return "Phù hợp một phần"
-
-    return "Ít phù hợp"
+    return LOWEST_LEVEL
 
 
 # Bỏ dấu tiếng Việt, dùng để xóa cả họ tên viết không dấu trong CV.

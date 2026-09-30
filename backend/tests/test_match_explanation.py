@@ -25,11 +25,13 @@ def make_input(**overrides) -> me.ExplanationInput:
 
 
 def test_muc_phu_hop_cung_nguong_voi_giao_dien():
+    assert me.score_level(90) == "Rất phù hợp"
     assert me.score_level(80) == "Rất phù hợp"
-    assert me.score_level(75) == "Rất phù hợp"
-    assert me.score_level(50) == "Phù hợp"
-    assert me.score_level(30) == "Phù hợp một phần"
-    assert me.score_level(29.9) == "Ít phù hợp"
+    assert me.score_level(79.9) == "Phù hợp"
+    assert me.score_level(60) == "Phù hợp"
+    assert me.score_level(59.9) == "Phù hợp một phần"
+    assert me.score_level(40) == "Phù hợp một phần"
+    assert me.score_level(39.9) == "Ít phù hợp"
 
 
 def test_xoa_ho_ten_ca_co_dau_va_khong_dau():

@@ -166,7 +166,7 @@ Hai API đề xuất trả về theo trang, sắp theo điểm tổng giảm d�
 | Tham số | Mặc định | Ý nghĩa |
 |---|---|---|
 | `page` | `1` | Trang cần xem, từ 1 |
-| `page_size` | `10` | Số tin mỗi trang, tối đa `50` |
+| `page_size` | `5` | Số tin mỗi trang, tối đa `50` |
 | `limit` | – | Tên cũ của `page_size`, vẫn nhận để tương thích |
 
 Giá trị ngoài khoảng cho phép bị từ chối với mã `422`. Kết quả gồm `items`,

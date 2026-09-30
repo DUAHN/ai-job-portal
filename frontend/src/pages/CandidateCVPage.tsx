@@ -26,7 +26,7 @@ import type {
 // Hiển thị ngày giờ theo định dạng Việt Nam.
 
 // Số việc làm gợi ý mỗi trang.
-const RECOMMENDATION_PAGE_SIZE = 10
+const RECOMMENDATION_PAGE_SIZE = 5
 
 // Đường dẫn API gợi ý kèm trang cần xem.
 function buildRecommendationPath(page: number): string {

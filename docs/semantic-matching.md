@@ -178,10 +178,18 @@ Bốn mức hiển thị trên giao diện:
 
 | Điểm tổng | Nhãn | Màu |
 |---|---|---|
-| Từ 75 | Rất phù hợp | Xanh lá |
-| Từ 50 đến dưới 75 | Phù hợp | Xanh dương |
-| Từ 30 đến dưới 50 | Phù hợp một phần | Vàng |
-| Dưới 30 | Ít phù hợp | Xám |
+| Từ 80 | Rất phù hợp | Xanh lá |
+| Từ 60 đến dưới 80 | Phù hợp | Xanh dương |
+| Từ 40 đến dưới 60 | Phù hợp một phần | Vàng |
+| Dưới 40 | Ít phù hợp | Xám |
+
+Ngưỡng nằm ở `frontend/src/lib/matchScore.ts` và `SCORE_LEVELS` trong
+`backend/app/match_explanation.py` (lời giải thích của LLM dùng cùng mức chữ).
+Trước khi dùng điểm ngữ nghĩa chia đoạn, ngưỡng là 75/50/30. Chia đoạn làm điểm
+tổng tăng khoảng 8 đến 10 điểm, nên ngưỡng được nâng theo bảng "Ngưỡng tương
+đương" của `docs/semantic-scoring-comparison.md` (khoảng 83/60/40 với cả CV
+tiếng Anh lẫn tiếng Việt), làm tròn thành 80/60/40 để số tin được gắn mỗi nhãn
+giữ gần như trước.
 
 ## 6. Các trường hợp đã xử lý
 

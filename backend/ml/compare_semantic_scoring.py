@@ -83,7 +83,8 @@ GROUP_NAMES = {
     GROUP_VI: "CV tiếng Việt tự thu",
 }
 
-# Các mức hiển thị trên giao diện (frontend/src/lib/matchScore.ts).
+# Các mức hiển thị cũ (75/50/30), trước khi nâng lên 80/60/40 theo chính bảng
+# ngưỡng tương đương của script này. Giữ nguyên để so với cách tính cũ.
 BANDS = ((75, "Từ 75"), (50, "50 đến dưới 75"), (30, "30 đến dưới 50"), (0, "Dưới 30"))
 
 

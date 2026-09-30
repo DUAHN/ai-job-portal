@@ -153,7 +153,7 @@ def test_phan_trang_goi_y_khong_trung_tin(client):
     assert beyond["total"] == 2
 
 
-def test_mac_dinh_moi_trang_10_tin(client):
+def test_mac_dinh_moi_trang_5_tin(client):
     create_two_jobs(client)
     headers = create_candidate(client, "ungvien@example.com")
     upload_cv(client, headers)
@@ -161,7 +161,7 @@ def test_mac_dinh_moi_trang_10_tin(client):
     body = read_recommendations(client, headers).json()
 
     assert body["page"] == 1
-    assert body["page_size"] == 10
+    assert body["page_size"] == 5
     assert body["total_pages"] == 1
     assert len(body["items"]) == 2
 
