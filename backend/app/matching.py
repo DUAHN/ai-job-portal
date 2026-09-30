@@ -92,6 +92,12 @@ def empty_result(job_skills: list[str]) -> dict[str, object]:
     }
 
 
+# Văn bản đại diện cho CV khi so với tin tuyển dụng. CV không có chữ nhưng
+# vẫn có danh sách kỹ năng thì dùng chính danh sách kỹ năng.
+def build_source_text(cv_text: str | None, cv_skills: list[str] | None) -> str:
+    return (cv_text or "").strip() or ", ".join(cv_skills or [])
+
+
 # Chấm một CV với nhiều tin tuyển dụng cùng lúc.
 #
 # jobs là danh sách từ điển có các khóa: title, description, requirements.
@@ -99,13 +105,22 @@ def empty_result(job_skills: list[str]) -> dict[str, object]:
 #
 # Làm theo lô vì mô hình sinh vector cho nhiều văn bản một lần nhanh hơn
 # nhiều so với gọi từng lần, phần đề xuất việc làm sẽ cần tới điều này.
+#
+# semantic_values là độ tương đồng (0 đến 1) đã tính sẵn từ vector lưu trong
+# database (app/job_embeddings.py), kèm model_name của cách tính đó. Không
+# truyền thì module tự tính bằng app/embedding.py như trước.
 def match_cv_with_jobs(
     cv_text: str | None,
     cv_skills: list[str] | None,
     jobs: list[dict[str, str | None]],
+    semantic_values: list[float] | None = None,
+    model_name: str | None = None,
 ) -> list[dict[str, object]]:
     if not jobs:
         return []
+
+    if semantic_values is not None and len(semantic_values) != len(jobs):
+        raise ValueError("semantic_values phải có cùng số phần tử với jobs")
 
     skills = cv_skills or []
     job_skill_lists = [
@@ -118,20 +133,22 @@ def match_cv_with_jobs(
     if not (cv_text or "").strip() and not skills:
         return [empty_result(job_skills) for job_skills in job_skill_lists]
 
-    job_texts = [
-        build_job_text(
-            job.get("title"),
-            job.get("description"),
-            job.get("requirements"),
+    if semantic_values is None:
+        job_texts = [
+            build_job_text(
+                job.get("title"),
+                job.get("description"),
+                job.get("requirements"),
+            )
+            for job in jobs
+        ]
+        semantic_values = embedding.similarity_scores(
+            build_source_text(cv_text, skills),
+            job_texts,
         )
-        for job in jobs
-    ]
+        model_name = None
 
-    # CV không có chữ nhưng vẫn có danh sách kỹ năng thì dùng chính danh
-    # sách kỹ năng làm văn bản đại diện cho CV.
-    source_text = (cv_text or "").strip() or ", ".join(skills)
-
-    semantic_values = embedding.similarity_scores(source_text, job_texts)
+    used_model_name = model_name or embedding.get_model_name()
 
     results: list[dict[str, object]] = []
 
@@ -150,7 +167,7 @@ def match_cv_with_jobs(
                 "overall_score": to_percentage(overall_value),
                 "matched_skills": matched,
                 "missing_skills": missing,
-                "model_name": embedding.get_model_name(),
+                "model_name": used_model_name,
             }
         )
 

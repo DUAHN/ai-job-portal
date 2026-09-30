@@ -10,8 +10,8 @@ from datetime import datetime, timezone
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app import industry_filter
-from app.matching import match_cv_with_jobs
+from app import config, industry_filter, job_embeddings
+from app.matching import build_source_text, match_cv_with_jobs
 from app.models import (
     CV,
     CVExtraction,
@@ -22,9 +22,15 @@ from app.models import (
 )
 
 
-# Số tin tối đa được chấm trong một lần chạy. Giới hạn để thao tác tải CV
-# lên không phải chờ quá lâu khi hệ thống có rất nhiều tin tuyển dụng.
-MAX_JOBS_PER_RUN = 100
+# Chấm hai bước (run_matches_for_open_jobs):
+#   Bước 1: so vector của CV với vector đã lưu của mọi tin đang tuyển qua bộ
+#           lọc nhóm ngành, chỉ là một phép nhân ma trận nên rất nhanh.
+#   Bước 2: lấy config.MATCH_TOP_K tin giống nhất, tính điểm kỹ năng, điểm tổng
+#           và lưu vào job_matches.
+#
+# Không dùng được mô hình embedding (vector đã lưu vô nghĩa với cách dự phòng)
+# thì làm như cũ: chấm tối đa chừng này tin mới nhất để tải CV không quá chậm.
+MAX_JOBS_WITHOUT_EMBEDDING = 100
 
 # Số việc làm gợi ý trả về mặc định.
 DEFAULT_RECOMMENDATION_LIMIT = 10
@@ -60,18 +66,20 @@ def select_open_jobs(query):
     )
 
 
-# Các tin đang tuyển, tin mới đăng được ưu tiên chấm trước.
+# Các tin đang tuyển, tin mới đăng đứng trước. limit None là lấy tất cả.
 def get_open_jobs(
     database_session: Session,
-    limit: int = MAX_JOBS_PER_RUN,
+    limit: int | None = None,
 ) -> list[Job]:
-    return list(
-        database_session.scalars(
-            select_open_jobs(select(Job))
-            .order_by(Job.created_at.desc(), Job.id.desc())
-            .limit(limit)
-        ).all()
+    query = (
+        select_open_jobs(select(Job))
+        .order_by(Job.created_at.desc(), Job.id.desc())
     )
+
+    if limit is not None:
+        query = query.limit(limit)
+
+    return list(database_session.scalars(query).all())
 
 
 # Xóa toàn bộ kết quả so khớp của một CV.
@@ -147,14 +155,34 @@ def build_job_input(job: Job) -> dict[str, str | None]:
     }
 
 
+# Độ tương đồng ngữ nghĩa giữa CV và các tin, dùng vector đã lưu của tin
+# (app/job_embeddings.py). None nếu chưa dùng được mô hình embedding, khi đó
+# app/matching.py tự tính bằng cách cũ.
+def get_semantic_values(
+    cv: CV,
+    jobs: list[Job],
+    cv_skills: list[str],
+    database_session: Session,
+) -> list[float] | None:
+    return job_embeddings.similarity_scores(
+        build_source_text(cv.extracted_text, cv_skills),
+        jobs,
+        database_session,
+    )
+
+
 # Chấm một CV với nhiều tin cùng lúc rồi lưu tất cả kết quả.
 # Chấm theo lô nhanh hơn nhiều so với gọi từng tin một, vì mô hình sinh
 # vector cho cả danh sách trong một lần.
+#
+# semantic_values là độ tương đồng đã tính ở bước 1 của chấm hai bước, để
+# khỏi tính lại. Không truyền thì tự tính.
 def run_matches(
     cv: CV,
     jobs: list[Job],
     database_session: Session,
     cv_skills: list[str] | None = None,
+    semantic_values: list[float] | None = None,
 ) -> list[JobMatch]:
     if not jobs:
         return []
@@ -165,10 +193,15 @@ def run_matches(
         else get_cv_skills(cv, database_session)
     )
 
+    if semantic_values is None:
+        semantic_values = get_semantic_values(cv, jobs, skills, database_session)
+
     results = match_cv_with_jobs(
         cv.extracted_text,
         skills,
         [build_job_input(job) for job in jobs],
+        semantic_values=semantic_values,
+        model_name=job_embeddings.current_model_name(),
     )
 
     return [
@@ -198,16 +231,62 @@ def get_filtered_open_jobs(
     return industry_filter.filter_jobs_for_cv(cv, jobs, database_session)
 
 
-# Chấm một CV với các tin đang tuyển thuộc nhóm ngành phù hợp.
-# Dùng khi ứng viên vừa tải CV lên và khi bấm làm mới danh sách gợi ý.
+# Bước 1 của chấm hai bước: chọn các tin sẽ được chấm đầy đủ.
+# Trả về (các tin được chọn, độ tương đồng của chúng). Độ tương đồng None nghĩa
+# là không dùng được mô hình embedding, khi đó chọn các tin mới nhất như cũ.
+# Tin giống nhau bằng điểm thì tin mới hơn đứng trước, vì jobs đã xếp theo
+# thời gian đăng và sorted giữ nguyên thứ tự của các phần tử bằng nhau.
+def select_jobs_to_score(
+    cv: CV,
+    jobs: list[Job],
+    cv_skills: list[str],
+    database_session: Session,
+) -> tuple[list[Job], list[float] | None]:
+    semantic_values = get_semantic_values(cv, jobs, cv_skills, database_session)
+
+    if semantic_values is None:
+        return jobs[:MAX_JOBS_WITHOUT_EMBEDDING], None
+
+    ranked = sorted(
+        range(len(jobs)),
+        key=lambda index: semantic_values[index],
+        reverse=True,
+    )[:config.MATCH_TOP_K]
+
+    return (
+        [jobs[index] for index in ranked],
+        [semantic_values[index] for index in ranked],
+    )
+
+
+# Chấm một CV với các tin đang tuyển thuộc nhóm ngành phù hợp, theo hai bước
+# mô tả ở đầu file. Dùng khi ứng viên vừa tải CV lên và khi bấm làm mới gợi ý.
 def run_matches_for_open_jobs(
     cv: CV,
     database_session: Session,
     cv_skills: list[str] | None = None,
 ) -> list[JobMatch]:
     jobs = get_filtered_open_jobs(cv, database_session).jobs
+    skills = (
+        cv_skills
+        if cv_skills is not None
+        else get_cv_skills(cv, database_session)
+    )
 
-    return run_matches(cv, jobs, database_session, cv_skills)
+    selected, semantic_values = select_jobs_to_score(
+        cv,
+        jobs,
+        skills,
+        database_session,
+    )
+
+    return run_matches(
+        cv,
+        selected,
+        database_session,
+        skills,
+        semantic_values=semantic_values,
+    )
 
 
 # Các việc làm phù hợp nhất với một CV, kèm tên doanh nghiệp.

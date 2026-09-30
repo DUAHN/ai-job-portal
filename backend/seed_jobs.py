@@ -34,6 +34,7 @@ from app.models import (
     Job,
     JobApplication,
     JobClassification,
+    JobEmbedding,
     JobMatch,
     User,
     UserRole,
@@ -236,7 +237,7 @@ def remove(database_session) -> int:
     ))
     job_ids = list(database_session.scalars(select(Job.id).where(Job.employer_profile_id.in_(profile_ids))))
 
-    for model in (JobMatch, JobClassification, JobApplication):
+    for model in (JobMatch, JobClassification, JobEmbedding, JobApplication):
         database_session.execute(delete(model).where(model.job_id.in_(job_ids)))
 
     database_session.execute(delete(Job).where(Job.id.in_(job_ids)))

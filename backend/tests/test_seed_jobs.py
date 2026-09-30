@@ -9,7 +9,7 @@ import csv
 from sqlalchemy import func, select
 
 import seed_jobs
-from app.models import EmployerProfile, Job, JobClassification, User
+from app.models import EmployerProfile, Job, JobClassification, JobEmbedding, User
 
 
 CATEGORIES = {
@@ -113,6 +113,7 @@ def test_remove_deletes_sample_accounts_and_jobs(tmp_path, session_factory):
     with session_factory() as database_session:
         job_id = database_session.scalars(select(Job.id)).first()
         database_session.add(JobClassification(job_id=job_id, label="it", confidence=0.9, top_labels=[]))
+        database_session.add(JobEmbedding(job_id=job_id, vector=b"\x00" * 8, model_name="mo-hinh"))
         database_session.commit()
 
     assert seed_jobs.main(["--remove"], session_factory) == 0
@@ -120,6 +121,7 @@ def test_remove_deletes_sample_accounts_and_jobs(tmp_path, session_factory):
     assert count(session_factory, Job) == 0
     assert count(session_factory, EmployerProfile) == 0
     assert count(session_factory, JobClassification) == 0
+    assert count(session_factory, JobEmbedding) == 0
     assert count(session_factory, User) == 0
 
 
