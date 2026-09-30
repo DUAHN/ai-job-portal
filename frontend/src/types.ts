@@ -181,6 +181,9 @@ export type CVClassification = {
   confidence: number
   // Các ngành có xác suất cao nhất, sắp giảm dần.
   top_labels: IndustryScore[]
+  // Độ tin cậy có đạt ngưỡng min_confidence của bộ lọc ngành không.
+  is_confident: boolean
+  min_confidence: number
   model_name: string | null
   classified_at: string
 }

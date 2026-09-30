@@ -78,7 +78,7 @@ function getFilterNote(industryFilter: IndustryFilter | null): string {
   }
 
   if (industryFilter.reason === 'low_confidence') {
-    return 'Đang hiện tin của mọi ngành vì hệ thống chưa chắc chắn về nhóm ngành của CV.'
+    return 'Chưa xác định rõ ngành của CV nên đang hiện tin của mọi ngành, xếp theo điểm phù hợp.'
   }
 
   if (industryFilter.reason === 'too_few_jobs') {

@@ -131,6 +131,7 @@ backend, xóa `backend/job_portal.db`, khởi động lại backend.
 
 - [ ] Tải lên PDF có chữ: khung "Nhóm ngành của CV" hiện tên ngành tiếng Việt, độ tin cậy và ba thanh xác suất
 - [ ] Tải lên CV ngành khác (ví dụ CV kế toán sau CV lập trình): nhóm ngành đổi theo
+- [ ] Tải CV mà độ tin cậy dưới 50%: khung hiện nhãn vàng "Chưa xác định rõ ngành", lời nhắc không lọc theo ngành, các ngành gần nhất hiện màu xám kèm chữ "chỉ để tham khảo"; khung gợi ý việc làm báo đang hiện tin của mọi ngành
 - [ ] Bấm Phân loại lại: thời điểm phân loại đổi, kết quả giữ nguyên
 - [ ] Tải lên PDF dạng ảnh: khung báo chưa đọc được chữ, nút Phân loại lại bị mờ
 - [ ] Xóa CV: khung nhóm ngành biến mất

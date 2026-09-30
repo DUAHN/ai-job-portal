@@ -65,24 +65,53 @@ function CVClassificationCard({
       ) : (
         <div className="mt-5 space-y-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-full bg-indigo-100 px-4 py-1.5 text-sm font-semibold text-indigo-800">
-              {classification.label_name}
-            </span>
+            {classification.is_confident ? (
+              <span className="rounded-full bg-indigo-100 px-4 py-1.5 text-sm font-semibold text-indigo-800">
+                {classification.label_name}
+              </span>
+            ) : (
+              <span className="rounded-full bg-amber-100 px-4 py-1.5 text-sm font-semibold text-amber-800">
+                Chưa xác định rõ ngành
+              </span>
+            )}
             <span className="text-sm text-slate-600">
               Độ tin cậy {formatPercent(classification.confidence)}
             </span>
           </div>
 
+          {!classification.is_confident && (
+            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+              Mô hình chưa đủ chắc chắn (độ tin cậy dưới{' '}
+              {formatPercent(classification.min_confidence)}) để kết luận ngành
+              của CV này, nên hệ thống không lọc tin theo ngành: danh sách gợi ý
+              gồm tin của mọi ngành, xếp theo điểm phù hợp. Nguyên nhân thường gặp
+              là CV ngắn, trộn nhiều lĩnh vực, hoặc thuộc ngành mô hình chưa được
+              học.
+            </p>
+          )}
+
+          {!classification.is_confident && (
+            <p className="text-sm font-medium text-slate-600">
+              Các ngành gần nhất (chỉ để tham khảo)
+            </p>
+          )}
+
           <ul className="space-y-2">
             {classification.top_labels.map((item) => (
               <li key={item.label}>
-                <div className="flex justify-between text-sm text-slate-700">
+                <div
+                  className={`flex justify-between text-sm ${
+                    classification.is_confident ? 'text-slate-700' : 'text-slate-500'
+                  }`}
+                >
                   <span>{item.label_name}</span>
                   <span>{formatPercent(item.confidence)}</span>
                 </div>
                 <div className="mt-1 h-2 rounded-full bg-slate-100">
                   <div
-                    className="h-2 rounded-full bg-indigo-500"
+                    className={`h-2 rounded-full ${
+                      classification.is_confident ? 'bg-indigo-500' : 'bg-slate-400'
+                    }`}
                     style={{ width: formatPercent(item.confidence) }}
                   />
                 </div>

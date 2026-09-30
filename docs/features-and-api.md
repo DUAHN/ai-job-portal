@@ -147,7 +147,7 @@ tuyển. `GET /job-options` trả về toàn bộ danh sách cố định để 
 | `DELETE` | `/candidate/cv` | Ứng viên, chỉ CV của mình |
 | `GET` | `/candidate/cv/extraction` | Ứng viên, chỉ CV của mình. Kết quả trích xuất mới nhất |
 | `POST` | `/candidate/cv/extraction` | Ứng viên, chỉ CV của mình. Trích xuất lại, đè kết quả cũ |
-| `GET` | `/candidate/cv/classification` | Ứng viên, chỉ CV của mình. Nhóm ngành đã dự đoán |
+| `GET` | `/candidate/cv/classification` | Ứng viên, chỉ CV của mình. Nhóm ngành đã dự đoán, kèm `is_confident` (độ tin cậy đạt ngưỡng lọc) và `min_confidence` |
 | `POST` | `/candidate/cv/classification` | Ứng viên, chỉ CV của mình. Phân loại lại; `422` nếu CV quá ít chữ, `503` nếu mô hình chưa sẵn sàng |
 
 ### So khớp và đề xuất việc làm

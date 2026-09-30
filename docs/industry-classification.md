@@ -132,7 +132,10 @@ CV dưới 20 từ sau khi làm sạch không được phân loại.
 phần so khớp ngữ nghĩa trong `app/match_service.py`.
 
 1. CV phải có nhóm ngành và độ tin cậy từ **0.5** trở lên. Thấp hơn thì không
-   lọc.
+   lọc. Khi đó giao diện hiện "Chưa xác định rõ ngành" (các ngành gần nhất chỉ
+   để tham khảo) và lời giải thích của LLM không nêu ngành của CV. Cả ba nơi
+   dùng chung hàm `classification_service.is_confident`; API phân loại trả thêm
+   `is_confident` và `min_confidence`.
 2. Lấy **2 ngành cao nhất** của CV. Với từng tin, lấy **2 nhóm nghề cao nhất**
    do mô hình nhóm nghề đoán rồi đổi sang các ngành CV tương ứng
    (`app/job_domains.py`). Tin được giữ nếu có ít nhất một ngành chung với CV.

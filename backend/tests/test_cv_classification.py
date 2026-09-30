@@ -153,6 +153,38 @@ def test_upload_creates_classification(client, fake_classifier):
     assert len(body["top_labels"]) == 3
     assert body["top_labels"][0]["label_name"] == "Công nghệ thông tin"
     assert body["model_name"] == "embedding-logreg-v1"
+    assert body["min_confidence"] == config.INDUSTRY_FILTER_MIN_CONFIDENCE
+    assert body["is_confident"] == (body["confidence"] >= body["min_confidence"])
+
+
+@pytest.mark.parametrize("threshold, expected", [(0.0, True), (1.0, False)])
+def test_is_confident_follows_filter_threshold(client, fake_classifier, monkeypatch, threshold, expected):
+    monkeypatch.setattr(config, "INDUSTRY_FILTER_MIN_CONFIDENCE", threshold)
+    headers = create_candidate(client, "ungvien@example.com")
+    upload_cv(client, headers)
+
+    body = client.get("/candidate/cv/classification", headers=headers).json()
+
+    assert body["is_confident"] is expected
+    assert body["min_confidence"] == threshold
+
+
+def test_explanation_hides_uncertain_cv_industry(monkeypatch):
+    from types import SimpleNamespace
+
+    from app import explanation_service
+
+    item = CVClassification(cv_id=1, label="AUTOMOBILE", confidence=0.15, top_labels=[])
+
+    class FakeSession:
+        def scalar(self, _query):
+            return item
+
+    monkeypatch.setattr(config, "INDUSTRY_FILTER_MIN_CONFIDENCE", 0.5)
+    assert explanation_service.get_cv_industry(SimpleNamespace(id=1), FakeSession()) is None
+
+    item.confidence = 0.8
+    assert explanation_service.get_cv_industry(SimpleNamespace(id=1), FakeSession()) == "Ô tô"
 
 
 def test_new_upload_replaces_classification(

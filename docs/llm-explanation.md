@@ -79,7 +79,7 @@ mình, tin phải đang tuyển.
 |---|---|---|
 | Điểm tổng, điểm ngữ nghĩa, điểm kỹ năng và mức phù hợp bằng chữ | `job_matches` | Làm tròn, mức chữ cùng ngưỡng với giao diện |
 | Kỹ năng đã khớp và còn thiếu | `job_matches` | Giữ nguyên |
-| Nhóm ngành của CV và của tin | `cv_classifications`, `job_classifications` | Tên tiếng Việt |
+| Nhóm ngành của CV và của tin | `cv_classifications`, `job_classifications` | Tên tiếng Việt; ngành của CV để "chưa xác định" nếu độ tin cậy dưới ngưỡng lọc |
 | Tóm tắt CV | `cv_extractions.professional_summary` | Làm sạch, tối đa 800 ký tự |
 | Vị trí từng làm, bằng cấp | `cv_extractions` | Tối đa 3 mục, không lấy tên công ty, tên trường |
 | Tiêu đề và yêu cầu của tin | `jobs` | Tối đa 1.500 ký tự |

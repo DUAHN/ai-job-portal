@@ -407,6 +407,12 @@ class CVClassificationResponse(BaseModel):
     # Các ngành có xác suất cao nhất, sắp giảm dần.
     top_labels: list[IndustryScoreResponse]
 
+    # Độ tin cậy có đạt ngưỡng lọc tin theo ngành không (min_confidence lấy
+    # từ INDUSTRY_FILTER_MIN_CONFIDENCE). Chưa đạt thì giao diện hiện
+    # "Chưa xác định rõ ngành" thay vì nêu ngành đứng đầu như một kết luận.
+    is_confident: bool
+    min_confidence: float
+
     model_name: str | None
     classified_at: datetime
 

@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app import industry_classifier
+from app import config, industry_classifier
 from app.models import CV, CVClassification
 
 
@@ -19,6 +19,13 @@ def delete_classification(cv_id: int, database_session: Session) -> None:
         delete(CVClassification).where(CVClassification.cv_id == cv_id)
     )
     database_session.flush()
+
+
+# Độ tin cậy có đạt ngưỡng INDUSTRY_FILTER_MIN_CONFIDENCE không. Dưới ngưỡng
+# thì coi như chưa xác định rõ ngành: không lọc tin theo ngành, giao diện và
+# lời giải thích không nêu ngành đứng đầu như một kết luận.
+def is_confident(classification: CVClassification) -> bool:
+    return classification.confidence >= config.INDUSTRY_FILTER_MIN_CONFIDENCE
 
 
 # Kết quả phân loại đang lưu của một CV.

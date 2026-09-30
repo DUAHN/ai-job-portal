@@ -382,6 +382,8 @@ def create_classification_response(
             )
             for item in classification.top_labels or []
         ],
+        is_confident=classification_service.is_confident(classification),
+        min_confidence=config.INDUSTRY_FILTER_MIN_CONFIDENCE,
         model_name=classification.model_name,
         classified_at=classification.classified_at,
     )

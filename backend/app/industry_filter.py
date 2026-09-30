@@ -174,7 +174,7 @@ def filter_jobs_for_cv(
         str(item["label"]) for item in classification.top_labels[:top_count]
     ]
 
-    if classification.confidence < config.INDUSTRY_FILTER_MIN_CONFIDENCE:
+    if not classification_service.is_confident(classification):
         return FilterResult(
             jobs, False, REASON_LOW_CONFIDENCE, ordered_labels, total
         )

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import job_classifier, llm_client, match_explanation
+from app import classification_service, job_classifier, llm_client, match_explanation
 from app.industry_labels import label_display_name
 from app.job_domains import domain_display_name
 from app.models import (
@@ -72,7 +72,12 @@ def get_cv_industry(cv: CV, database_session: Session) -> str | None:
         select(CVClassification).where(CVClassification.cv_id == cv.id)
     )
 
-    return label_display_name(classification.label) if classification else None
+    # Độ tin cậy thấp thì không nêu ngành, để LLM không nói CV thuộc một
+    # ngành mà mô hình chưa chắc chắn.
+    if not classification or not classification_service.is_confident(classification):
+        return None
+
+    return label_display_name(classification.label)
 
 
 def get_job_industry(job: Job, database_session: Session) -> str | None:
