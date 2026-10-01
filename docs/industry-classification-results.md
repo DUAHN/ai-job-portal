@@ -2,7 +2,7 @@
 
 File này do script `backend/ml/train.py` tự tạo. Không sửa tay; chạy lại script để cập nhật.
 
-- Ngày chạy: 2026-10-01 14:11 UTC
+- Ngày chạy: 2026-10-01 14:45 UTC
 - Mô hình embedding: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`
 - Python 3.14.4, scikit-learn 1.9.1
 - Hạt giống ngẫu nhiên: 42. Hệ số C chọn trong {0.1, 1, 10, 100} bằng kiểm định chéo 5 phần trên tập huấn luyện, theo macro F1.
@@ -19,7 +19,7 @@ File này do script `backend/ml/train.py` tự tạo. Không sửa tay; chạy l
 | Loại vì bị gán nhiều nhãn khác nhau | 409 |
 | Tập huấn luyện | 9258 |
 | Tập kiểm thử ResumeAtlas | 2315 |
-| Tập kiểm thử CV tiếng Việt | 30 |
+| Tập kiểm thử CV tiếng Việt | 48 |
 
 ## 2. So sánh các cấu hình
 
@@ -27,10 +27,10 @@ Accuracy, Macro P/R/F1 và Top-2 đo trên tập kiểm thử ResumeAtlas. Top-2
 
 | Cấu hình | C | Macro F1 (CV 5 phần) | Accuracy | Macro P | Macro R | Macro F1 | Top-2 | Nhóm cha đúng | Top-2 nhóm cha đúng | Accuracy CV Việt | Top-2 CV Việt | Top-2 nhóm cha CV Việt | Thời gian huấn luyện |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| TF-IDF + Logistic Regression | 100 | 0.815 | 81.9% | 0.823 | 0.815 | 0.814 | 91.1% | 85.3% | 93.0% | 40.0% | 50.0% | 53.3% | 250 giây |
-| TF-IDF + SVM tuyến tính | 100 | 0.827 | 83.3% | 0.836 | 0.828 | 0.829 | 91.8% | 86.6% | 93.6% | 40.0% | 46.7% | 56.7% | 229 giây |
-| Embedding + Logistic Regression | 10 | 0.700 | 69.8% | 0.692 | 0.704 | 0.694 | 81.9% | 76.4% | 85.8% | 80.0% | 90.0% | 96.7% | 7 giây |
-| Embedding + SVM tuyến tính (chọn) | 1 | 0.706 | 70.6% | 0.710 | 0.707 | 0.701 | 81.3% | 76.7% | 85.2% | 83.3% | 90.0% | 96.7% | 128 giây |
+| TF-IDF + Logistic Regression | 100 | 0.815 | 81.9% | 0.823 | 0.815 | 0.814 | 91.1% | 85.3% | 93.0% | 39.6% | 47.9% | 54.2% | 253 giây |
+| TF-IDF + SVM tuyến tính | 100 | 0.827 | 83.3% | 0.836 | 0.828 | 0.829 | 91.8% | 86.6% | 93.6% | 35.4% | 43.8% | 54.2% | 229 giây |
+| Embedding + Logistic Regression | 10 | 0.700 | 69.8% | 0.692 | 0.704 | 0.694 | 81.9% | 76.4% | 85.8% | 72.9% | 81.2% | 89.6% | 8 giây |
+| Embedding + SVM tuyến tính (chọn) | 1 | 0.706 | 70.6% | 0.710 | 0.707 | 0.701 | 81.3% | 76.7% | 85.2% | 75.0% | 83.3% | 91.7% | 128 giây |
 
 ## 3. Mô hình đưa vào hệ thống
 
@@ -172,23 +172,23 @@ Hàng là ngành thật, cột là ngành mô hình dự đoán. Bản đầy đ
 
 | Ngưỡng | Tỉ lệ CV đạt ngưỡng | Số CV | Top-1 trong nhóm | Top-2 trong nhóm |
 |---:|---:|---:|---:|---:|
-| 0.0 | 100.0% | 30 | 83.3% | 90.0% |
-| 0.2 | 100.0% | 30 | 83.3% | 90.0% |
-| 0.3 | 96.7% | 29 | 86.2% | 89.7% |
-| 0.4 | 90.0% | 27 | 85.2% | 88.9% |
-| 0.5 | 83.3% | 25 | 88.0% | 92.0% |
-| 0.6 | 73.3% | 22 | 90.9% | 95.5% |
-| 0.7 | 53.3% | 16 | 87.5% | 93.8% |
-| 0.8 | 40.0% | 12 | 91.7% | 91.7% |
+| 0.0 | 100.0% | 48 | 75.0% | 83.3% |
+| 0.2 | 100.0% | 48 | 75.0% | 83.3% |
+| 0.3 | 93.8% | 45 | 80.0% | 86.7% |
+| 0.4 | 87.5% | 42 | 81.0% | 88.1% |
+| 0.5 | 79.2% | 38 | 86.8% | 92.1% |
+| 0.6 | 66.7% | 32 | 90.6% | 96.9% |
+| 0.7 | 52.1% | 25 | 88.0% | 96.0% |
+| 0.8 | 37.5% | 18 | 88.9% | 94.4% |
 
 ## 7. Kết quả trên CV tiếng Việt
 
-- Số CV: 30
-- Accuracy: 83.3%
-- Top-2 accuracy: 90.0%
-- Nhóm cha đúng: 90.0%
-- Top-2 nhóm cha đúng: 96.7%
-- Macro F1: 0.853
+- Số CV: 48
+- Accuracy: 75.0%
+- Top-2 accuracy: 83.3%
+- Nhóm cha đúng: 85.4%
+- Top-2 nhóm cha đúng: 91.7%
+- Macro F1: 0.784
 
 Tập này nhỏ nên chỉ số dao động mạnh, chỉ dùng để đánh giá khả năng dùng mô hình học từ CV tiếng Anh cho CV tiếng Việt.
 
@@ -196,8 +196,13 @@ Tập này nhỏ nên chỉ số dao động mạnh, chỉ dùng để đánh gi
 
 | Nhãn thật | Mô hình đoán | Số CV |
 |---|---|---:|
+| SALES | CONSULTANT | 2 |
 | AGRICULTURE | ARTS | 1 |
 | APPAREL | TESTING | 1 |
+| BUILDING-AND-CONSTRUCTION | CIVIL-ENGINEER | 1 |
+| BUILDING-AND-CONSTRUCTION | ARCHITECTURE | 1 |
 | CONSULTANT | SAP-DEVELOPER | 1 |
+| MECHANICAL-ENGINEER | ELECTRICAL-ENGINEERING | 1 |
+| HEALTH-AND-FITNESS | EDUCATION | 1 |
+| HEALTH-AND-FITNESS | SALES | 1 |
 | INFORMATION-TECHNOLOGY | JAVA-DEVELOPER | 1 |
-| INFORMATION-TECHNOLOGY | DEVOPS | 1 |

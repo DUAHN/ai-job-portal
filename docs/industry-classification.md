@@ -173,10 +173,10 @@ của lần huấn luyện hiện tại:
 
 | Ngưỡng | Tập ResumeAtlas: tỉ lệ CV được lọc | Top-2 đúng | CV tiếng Việt: tỉ lệ CV được lọc | Top-2 đúng |
 |---:|---:|---:|---:|---:|
-| 0.0 (luôn lọc) | 100% | 81,3% | 100% | 90,0% |
-| 0.4 | 75,2% | 89,9% | 90,0% | 88,9% |
-| **0.5** | **64,8%** | **92,7%** | **83,3%** | **92,0%** |
-| 0.6 | 53,2% | 94,6% | 73,3% | 95,5% |
+| 0.0 (luôn lọc) | 100% | 81,3% | 100% | 83,3% |
+| 0.4 | 75,2% | 89,9% | 87,5% | 88,1% |
+| **0.5** | **64,8%** | **92,7%** | **79,2%** | **92,1%** |
+| 0.6 | 53,2% | 94,6% | 66,7% | 96,9% |
 
 - Nếu luôn lọc, gần 1/5 CV tiếng Anh sẽ bị bỏ mất các tin đúng ngành (đo theo
   ngành chi tiết, chưa tính việc gom nhóm cha).
@@ -186,7 +186,7 @@ của lần huấn luyện hiện tại:
 - Dùng top-2 thay vì chỉ 1 ngành vì top-1 ở ngưỡng 0.5 chỉ đúng 87,5% trên tập
   ResumeAtlas.
 - Khi so theo nhóm cha, tỉ lệ đúng cao hơn: Top-2 nhóm cha đạt 85,2% trên toàn
-  tập kiểm thử (không áp ngưỡng) và 96,7% trên CV tiếng Việt, xem
+  tập kiểm thử (không áp ngưỡng) và 91,7% trên CV tiếng Việt (48 CV), xem
   `docs/industry-classification-results.md`.
 
 Ba giá trị trên đổi được bằng biến môi trường, không cần sửa code:

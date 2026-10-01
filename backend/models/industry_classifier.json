@@ -55,9 +55,9 @@
   "test_accuracy": 0.7063,
   "test_macro_f1": 0.7014,
   "test_top2_accuracy": 0.8134,
-  "vi_accuracy": 0.8333,
-  "vi_top2_accuracy": 0.9,
-  "trained_at": "2026-10-01 14:11 UTC",
+  "vi_accuracy": 0.75,
+  "vi_top2_accuracy": 0.8333,
+  "trained_at": "2026-10-01 14:45 UTC",
   "python": "3.14.4",
   "sklearn": "1.9.1"
 }
