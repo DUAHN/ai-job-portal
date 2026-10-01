@@ -2,8 +2,10 @@
 
 Hai nguồn dữ liệu:
 
-  Kaggle      data/raw/Resume.csv, khoảng 2400 CV tiếng Anh đã gán nhãn,
-              chia thành tập huấn luyện và tập kiểm thử
+  ResumeAtlas data/raw/resume_atlas.csv, khoảng 13 nghìn CV tiếng Anh thuộc 43
+              nhóm ngành (Hugging Face: ahmedheakl/resume-atlas), tải bằng
+              ml/download_resume_atlas.py rồi chia thành tập huấn luyện và
+              tập kiểm thử
   CV Việt     data/private/cvs/ và data/private/labels.csv, CV tự thu,
               chỉ dùng để kiểm thử, không bao giờ đưa vào huấn luyện
 
@@ -27,7 +29,10 @@ RAW_DIR = DATA_DIR / "raw"
 PROCESSED_DIR = DATA_DIR / "processed"
 PRIVATE_DIR = DATA_DIR / "private"
 
-KAGGLE_FILE = RAW_DIR / "Resume.csv"
+RESUME_ATLAS_URL = (
+    "https://huggingface.co/datasets/ahmedheakl/resume-atlas/resolve/main/train.csv"
+)
+RESUME_ATLAS_FILE = RAW_DIR / "resume_atlas.csv"
 TRAIN_FILE = PROCESSED_DIR / "train.csv"
 TEST_FILE = PROCESSED_DIR / "test.csv"
 SUMMARY_FILE = PROCESSED_DIR / "dataset_summary.json"
@@ -36,10 +41,14 @@ VI_CV_DIR = PRIVATE_DIR / "cvs"
 VI_LABELS_FILE = PRIVATE_DIR / "labels.csv"
 VI_TEST_FILE = PRIVATE_DIR / "vi_test.csv"
 
-# Cột văn bản và cột nhãn trong file của Kaggle.
-KAGGLE_TEXT_COLUMN = "Resume_str"
-KAGGLE_LABEL_COLUMN = "Category"
-KAGGLE_ID_COLUMN = "ID"
+# Cột văn bản và cột nhãn trong file của ResumeAtlas.
+RESUME_ATLAS_TEXT_COLUMN = "Text"
+RESUME_ATLAS_LABEL_COLUMN = "Category"
+
+# Hai CV có cùng chừng này từ đầu tiên được coi là bản sao của nhau (cùng một
+# CV bị sửa vài chữ ở cuối). Giữ cả hai sẽ làm tập kiểm thử lọt vào tập
+# huấn luyện.
+NEAR_DUPLICATE_WORDS = 50
 
 # CV ngắn hơn mức này gần như không có nội dung, bị loại khỏi dữ liệu.
 MIN_WORDS = 30
@@ -56,73 +65,104 @@ RECORD_COLUMNS = ("id", "label", "text")
 VI_ALLOWED_SUFFIXES = {".pdf", ".txt"}
 
 
-# Một ô của file Kaggle có thể rất dài, vượt giới hạn mặc định của csv.
+# Một ô của file CSV có thể rất dài, vượt giới hạn mặc định của csv.
 # Trên Windows giới hạn phải nằm trong kiểu long 32 bit.
 def allow_large_csv_fields() -> None:
     csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
 
 
-# Đọc file Resume.csv của Kaggle thành danh sách dòng.
-def read_kaggle_rows(path: Path) -> list[dict[str, str]]:
+# Đọc file CSV của ResumeAtlas thành danh sách dòng.
+def read_resume_atlas_rows(path: Path) -> list[dict[str, str]]:
     allow_large_csv_fields()
 
     with path.open(encoding="utf-8-sig", newline="") as file:
         reader = csv.DictReader(file)
         columns = set(reader.fieldnames or [])
-        required = {KAGGLE_TEXT_COLUMN, KAGGLE_LABEL_COLUMN}
+        required = {RESUME_ATLAS_TEXT_COLUMN, RESUME_ATLAS_LABEL_COLUMN}
 
         if not required.issubset(columns):
             raise ValueError(
-                "File không đúng định dạng Resume.csv của Kaggle, cần có "
-                f"các cột {sorted(required)}, file đang có {sorted(columns)}"
+                "File không đúng định dạng ResumeAtlas, cần có các cột "
+                f"{sorted(required)}, file đang có {sorted(columns)}"
             )
 
         return list(reader)
 
 
-# Làm sạch dữ liệu Kaggle: bỏ nhãn lạ, CV quá ngắn và CV trùng nội dung.
+# Gom các bản ghi theo khóa. Nhóm có cùng nhãn thì giữ bản đầu tiên; nhóm có
+# nhãn khác nhau là dữ liệu mâu thuẫn nên bỏ hết. Trả về (bản ghi giữ lại, số
+# bản sao bị bỏ, số bản ghi mâu thuẫn bị bỏ).
+def drop_repeated(
+    records: list[dict[str, str]],
+    key_of,
+) -> tuple[list[dict[str, str]], int, int]:
+    groups: dict[str, list[dict[str, str]]] = {}
+
+    for record in records:
+        groups.setdefault(key_of(record["text"]), []).append(record)
+
+    kept_ids: set[int] = set()
+    duplicates = 0
+    conflicts = 0
+
+    for group in groups.values():
+        if len({record["label"] for record in group}) > 1:
+            conflicts += len(group)
+            continue
+
+        kept_ids.add(id(group[0]))
+        duplicates += len(group) - 1
+
+    kept = [record for record in records if id(record) in kept_ids]
+
+    return kept, duplicates, conflicts
+
+
+# Làm sạch dữ liệu ResumeAtlas: bỏ nhãn lạ, CV quá ngắn, CV trùng nội dung, CV
+# gần trùng (cùng phần đầu) và CV bị gán nhiều nhãn khác nhau.
 # Trả về (danh sách bản ghi, thống kê số dòng bị loại theo từng lý do).
-def clean_kaggle_rows(
+def clean_resume_atlas_rows(
     rows: list[dict[str, str]],
 ) -> tuple[list[dict[str, str]], dict[str, int]]:
     records: list[dict[str, str]] = []
-    seen_texts: set[str] = set()
     stats = Counter(
         total=len(rows),
         unknown_label=0,
         too_short=0,
         duplicate=0,
+        near_duplicate=0,
+        conflicting_label=0,
     )
 
     for index, row in enumerate(rows, start=1):
-        label = normalize_label(row.get(KAGGLE_LABEL_COLUMN))
+        label = normalize_label(row.get(RESUME_ATLAS_LABEL_COLUMN))
 
         if label is None:
             stats["unknown_label"] += 1
             continue
 
-        text = clean_classifier_text(row.get(KAGGLE_TEXT_COLUMN))
+        text = clean_classifier_text(row.get(RESUME_ATLAS_TEXT_COLUMN))
 
         if count_words(text) < MIN_WORDS:
             stats["too_short"] += 1
             continue
 
-        # So trùng không phân biệt hoa thường.
-        key = text.lower()
+        records.append({"id": f"atlas-{index:05d}", "label": label, "text": text})
 
-        if key in seen_texts:
-            stats["duplicate"] += 1
-            continue
+    # So trùng không phân biệt hoa thường.
+    records, duplicate, conflict = drop_repeated(
+        records,
+        lambda text: text.lower(),
+    )
+    stats["duplicate"] += duplicate
+    stats["conflicting_label"] += conflict
 
-        seen_texts.add(key)
-
-        record_id = (row.get(KAGGLE_ID_COLUMN) or "").strip()
-
-        records.append({
-            "id": record_id or f"row-{index}",
-            "label": label,
-            "text": text,
-        })
+    records, near, conflict = drop_repeated(
+        records,
+        lambda text: " ".join(text.lower().split()[:NEAR_DUPLICATE_WORDS]),
+    )
+    stats["near_duplicate"] += near
+    stats["conflicting_label"] += conflict
 
     stats["kept"] = len(records)
 

@@ -6,7 +6,7 @@ Toàn bộ thư mục này được `.gitignore` bỏ qua, trừ file này và f
 ```
 backend/data/
 ├── raw/
-│   └── Resume.csv            tải từ Kaggle
+│   └── resume_atlas.csv      tải bằng ml.download_resume_atlas
 ├── processed/                do script tạo ra
 │   ├── train.csv
 │   ├── test.csv
@@ -17,19 +17,28 @@ backend/data/
     └── vi_test.csv           do script tạo ra
 ```
 
-## 1. Bộ dữ liệu Kaggle
+## 1. Bộ dữ liệu ResumeAtlas
 
-1. Đăng nhập Kaggle, mở bộ **Resume Dataset** (tác giả snehaanbhawal):
-   https://www.kaggle.com/datasets/snehaanbhawal/resume-dataset
-2. Bấm **Download**, giải nén.
-3. Chép file `Resume.csv` vào `backend/data/raw/`. Thư mục `data/` chứa PDF
-   trong file nén không cần dùng.
+Bộ công khai trên Hugging Face (`ahmedheakl/resume-atlas`, giấy phép MIT), khoảng
+13 nghìn CV tiếng Anh thuộc 43 nhóm ngành. Tải bằng script, tại thư mục `backend`:
+
+```powershell
+.venv\Scripts\python.exe -m ml.download_resume_atlas
+```
+
+File lưu ở `backend/data/raw/resume_atlas.csv` (khoảng 54 MB, hai cột `Category`
+và `Text`). Dùng `--force` để tải lại.
 
 ## 2. CV tiếng Việt (không bắt buộc)
 
 1. Đặt 30–50 CV vào `backend/data/private/cvs/`.
 2. Chép `labels.example.csv` thành `backend/data/private/labels.csv`, mỗi dòng
-   ghi tên file và một nhãn trong 24 ngành bên dưới.
+   ghi tên file và một nhãn trong 43 ngành bên dưới.
+
+Nếu `labels.csv` còn dùng 24 nhãn cũ của bộ Kaggle, chạy
+`.venv\Scripts\python.exe -m ml.convert_vi_labels` để đổi tự động (có sao lưu
+`labels.legacy.csv`). Các nhãn cũ có nhiều lựa chọn mới (ENGINEERING,
+BUSINESS-DEVELOPMENT) được giữ nguyên và in ra để tự chọn.
 
 ## 3. Chạy script
 
@@ -39,34 +48,60 @@ Từ thư mục `backend`:
 .venv\Scripts\python.exe -m ml.prepare_data
 ```
 
-## 24 nhãn ngành
+Script bỏ nhãn lạ, CV quá ngắn, CV trùng nội dung, CV gần trùng (cùng 50 từ đầu)
+và CV bị gán nhiều nhãn khác nhau, rồi chia 80% huấn luyện, 20% kiểm thử theo
+từng ngành.
 
-| Nhãn | Tên tiếng Việt |
-|---|---|
-| ACCOUNTANT | Kế toán |
-| ADVOCATE | Luật |
-| AGRICULTURE | Nông nghiệp |
-| APPAREL | May mặc, thời trang |
-| ARTS | Nghệ thuật |
-| AUTOMOBILE | Ô tô |
-| AVIATION | Hàng không |
-| BANKING | Ngân hàng |
-| BPO | Dịch vụ thuê ngoài (BPO) |
-| BUSINESS-DEVELOPMENT | Phát triển kinh doanh |
-| CHEF | Đầu bếp, ẩm thực |
-| CONSTRUCTION | Xây dựng |
-| CONSULTANT | Tư vấn |
-| DESIGNER | Thiết kế |
-| DIGITAL-MEDIA | Truyền thông số |
-| ENGINEERING | Kỹ thuật |
-| FINANCE | Tài chính |
-| FITNESS | Thể hình, thể thao |
-| HEALTHCARE | Y tế, chăm sóc sức khỏe |
-| HR | Nhân sự |
-| INFORMATION-TECHNOLOGY | Công nghệ thông tin |
-| PUBLIC-RELATIONS | Quan hệ công chúng |
-| SALES | Bán hàng |
-| TEACHER | Giáo dục |
+## 43 nhãn ngành và nhóm cha
+
+Bộ lọc tin tuyển dụng so khớp theo nhóm cha, nên nhầm giữa hai nhãn cùng nhóm
+(ví dụ Java và .NET) không làm mất tin.
+
+| Nhóm cha | Nhãn | Tên tiếng Việt |
+|---|---|---|
+| Công nghệ thông tin | INFORMATION-TECHNOLOGY | Công nghệ thông tin |
+|  | PYTHON-DEVELOPER | Lập trình Python |
+|  | JAVA-DEVELOPER | Lập trình Java |
+|  | DOTNET-DEVELOPER | Lập trình .NET |
+|  | REACT-DEVELOPER | Lập trình React |
+|  | WEB-DESIGNING | Thiết kế web |
+|  | SAP-DEVELOPER | Lập trình SAP |
+|  | DEVOPS | DevOps |
+|  | TESTING | Kiểm thử phần mềm |
+|  | NETWORK-SECURITY-ENGINEER | Kỹ sư an ninh mạng |
+|  | BLOCKCHAIN | Blockchain |
+| Dữ liệu | DATA-SCIENCE | Khoa học dữ liệu |
+|  | SQL-DEVELOPER | Lập trình SQL |
+|  | DATABASE | Cơ sở dữ liệu |
+|  | ETL-DEVELOPER | Lập trình ETL |
+| Kỹ thuật điện, cơ khí | ELECTRICAL-ENGINEERING | Kỹ thuật điện |
+|  | MECHANICAL-ENGINEER | Kỹ sư cơ khí |
+| Xây dựng, kiến trúc | BUILDING-AND-CONSTRUCTION | Xây dựng |
+|  | CIVIL-ENGINEER | Kỹ sư dân dụng |
+|  | ARCHITECTURE | Kiến trúc |
+| Thiết kế, nghệ thuật | DESIGNING | Thiết kế |
+|  | ARTS | Nghệ thuật |
+| Truyền thông | DIGITAL-MEDIA | Truyền thông số |
+|  | PUBLIC-RELATIONS | Quan hệ công chúng |
+| Tài chính, kế toán, ngân hàng | FINANCE | Tài chính |
+|  | BANKING | Ngân hàng |
+|  | ACCOUNTANT | Kế toán |
+| Bán hàng, dịch vụ khách hàng | SALES | Bán hàng |
+|  | BPO | Dịch vụ thuê ngoài (BPO) |
+| Tư vấn, phân tích nghiệp vụ | CONSULTANT | Tư vấn |
+|  | BUSINESS-ANALYST | Phân tích nghiệp vụ |
+| Quản lý, điều hành | MANAGEMENT | Quản lý |
+|  | OPERATIONS-MANAGER | Quản lý vận hành |
+|  | PMO | Quản lý dự án (PMO) |
+| Nhân sự | HUMAN-RESOURCES | Nhân sự |
+| Pháp lý | ADVOCATE | Luật |
+| Giáo dục | EDUCATION | Giáo dục |
+| Y tế, sức khỏe | HEALTH-AND-FITNESS | Y tế, sức khỏe, thể hình |
+| Ẩm thực | FOOD-AND-BEVERAGES | Ẩm thực, đồ uống |
+| Nông nghiệp | AGRICULTURE | Nông nghiệp |
+| Sản xuất ô tô, may mặc | AUTOMOBILE | Ô tô |
+|  | APPAREL | May mặc, thời trang |
+| Hàng không | AVIATION | Hàng không |
 
 ## Đánh giá lời giải thích bằng LLM
 
