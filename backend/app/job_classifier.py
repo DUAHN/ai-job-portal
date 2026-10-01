@@ -1,7 +1,7 @@
 """Dự đoán nhóm nghề của tin tuyển dụng bằng mô hình học từ bộ VietJobs.
 
 File mô hình do script ml/train_job_classifier.py tạo ra. Mô hình đoán một
-trong 16 nhóm nghề (app/job_domains.py), không phải 24 ngành của CV; bộ lọc
+trong 16 nhóm nghề (app/job_domains.py), không phải 43 nhãn của CV; bộ lọc
 (app/industry_filter.py) đổi nhóm nghề sang ngành CV qua bảng ánh xạ.
 
 Mô hình dùng chung mô hình embedding và cách chia đoạn với mô hình ngành của

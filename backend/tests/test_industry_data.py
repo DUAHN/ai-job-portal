@@ -9,8 +9,14 @@ import csv
 import pytest
 
 from app.industry_labels import (
+    INDUSTRY_GROUPS,
     INDUSTRY_LABELS,
+    LABEL_GROUPS,
+    expand_to_groups,
+    group_display_name,
+    group_of,
     label_display_name,
+    labels_in_groups,
     normalize_label,
 )
 from app.industry_text import (
@@ -55,9 +61,41 @@ def make_records(labels: list[str], per_label: int) -> list[dict[str, str]]:
 
 # ---- Nhãn ngành ----
 
-def test_there_are_twenty_four_labels_with_vietnamese_names():
-    assert len(INDUSTRY_LABELS) == 24
+def test_there_are_forty_three_labels_with_vietnamese_names():
+    assert len(INDUSTRY_LABELS) == 43
     assert all(name.strip() for name in INDUSTRY_LABELS.values())
+
+
+def test_every_label_belongs_to_exactly_one_group():
+    grouped = [
+        label
+        for _name, labels in INDUSTRY_GROUPS.values()
+        for label in labels
+    ]
+
+    assert sorted(grouped) == sorted(INDUSTRY_LABELS)
+    assert set(LABEL_GROUPS) == set(INDUSTRY_LABELS)
+
+
+def test_group_helpers():
+    assert group_of("JAVA-DEVELOPER") == "it"
+    assert group_of("ETL-DEVELOPER") == "data"
+    assert group_of("Astronaut") is None
+    assert group_display_name("data") == "Dữ liệu"
+    assert group_display_name("zzz") == "zzz"
+    assert labels_in_groups({"data"}) == {
+        "DATA-SCIENCE", "SQL-DEVELOPER", "DATABASE", "ETL-DEVELOPER",
+    }
+
+
+def test_expand_to_groups_adds_labels_of_same_group():
+    expanded = expand_to_groups({"JAVA-DEVELOPER", "ACCOUNTANT"})
+
+    assert "DOTNET-DEVELOPER" in expanded
+    assert "BANKING" in expanded
+    assert "DATABASE" not in expanded
+    # Nhãn lạ được giữ nguyên.
+    assert expand_to_groups({"X"}) == {"X"}
 
 
 @pytest.mark.parametrize(
@@ -65,8 +103,8 @@ def test_there_are_twenty_four_labels_with_vietnamese_names():
     [
         ("INFORMATION-TECHNOLOGY", "INFORMATION-TECHNOLOGY"),
         ("information technology", "INFORMATION-TECHNOLOGY"),
-        ("  business_development ", "BUSINESS-DEVELOPMENT"),
-        ("hr", "HR"),
+        ("  building_and construction ", "BUILDING-AND-CONSTRUCTION"),
+        ("Human Resources", "HUMAN-RESOURCES"),
         ("Astronaut", None),
         ("", None),
         (None, None),
@@ -132,12 +170,12 @@ def test_count_words():
 def test_read_kaggle_rows(tmp_path):
     path = tmp_path / "Resume.csv"
     write_kaggle_file(path, [
-        {"ID": "1", "Resume_str": "text," * 5, "Category": "HR"},
+        {"ID": "1", "Resume_str": "text," * 5, "Category": "Human Resources"},
     ])
 
     rows = dataset.read_kaggle_rows(path)
 
-    assert rows[0]["Category"] == "HR"
+    assert rows[0]["Category"] == "Human Resources"
     assert rows[0]["Resume_str"] == "text," * 5
 
 
@@ -153,7 +191,7 @@ def test_read_kaggle_rows_accepts_very_long_field(tmp_path):
     path = tmp_path / "Resume.csv"
     long_text = "x" * 300_000
     write_kaggle_file(path, [
-        {"ID": "1", "Resume_str": long_text, "Category": "HR"},
+        {"ID": "1", "Resume_str": long_text, "Category": "Human Resources"},
     ])
 
     rows = dataset.read_kaggle_rows(path)
@@ -163,17 +201,17 @@ def test_read_kaggle_rows_accepts_very_long_field(tmp_path):
 
 def test_clean_kaggle_rows_drops_bad_rows():
     rows = [
-        {"ID": "1", "Resume_str": fake_resume("hr"), "Category": "HR"},
-        {"ID": "2", "Resume_str": fake_resume("hr"), "Category": "HR"},
-        {"ID": "3", "Resume_str": "too short", "Category": "HR"},
+        {"ID": "1", "Resume_str": fake_resume("hr"), "Category": "Human Resources"},
+        {"ID": "2", "Resume_str": fake_resume("hr"), "Category": "Human Resources"},
+        {"ID": "3", "Resume_str": "too short", "Category": "Human Resources"},
         {"ID": "4", "Resume_str": fake_resume("x"), "Category": "Astronaut"},
-        {"ID": "5", "Resume_str": fake_resume("chef"), "Category": "chef"},
+        {"ID": "5", "Resume_str": fake_resume("chef"), "Category": "Food and Beverages"},
     ]
 
     records, stats = dataset.clean_kaggle_rows(rows)
 
     assert [record["id"] for record in records] == ["1", "5"]
-    assert records[1]["label"] == "CHEF"
+    assert records[1]["label"] == "FOOD-AND-BEVERAGES"
     assert stats == {
         "total": 5,
         "unknown_label": 1,
@@ -196,7 +234,7 @@ def test_clean_kaggle_rows_duplicate_ignores_case():
 
 
 def test_clean_kaggle_rows_creates_id_when_missing():
-    rows = [{"ID": "", "Resume_str": fake_resume("hr"), "Category": "HR"}]
+    rows = [{"ID": "", "Resume_str": fake_resume("hr"), "Category": "Human Resources"}]
 
     records, _ = dataset.clean_kaggle_rows(rows)
 
@@ -206,13 +244,13 @@ def test_clean_kaggle_rows_creates_id_when_missing():
 # ---- Chia tập ----
 
 def test_split_keeps_label_ratio_and_does_not_overlap():
-    records = make_records(["HR", "CHEF", "SALES"], per_label=10)
+    records = make_records(["HUMAN-RESOURCES", "FOOD-AND-BEVERAGES", "SALES"], per_label=10)
 
     train, test = dataset.split_records(records, test_size=0.2, seed=1)
 
     assert len(train) == 24
     assert len(test) == 6
-    assert dataset.count_by_label(test) == {"CHEF": 2, "HR": 2, "SALES": 2}
+    assert dataset.count_by_label(test) == {"FOOD-AND-BEVERAGES": 2, "HUMAN-RESOURCES": 2, "SALES": 2}
 
     train_ids = {record["id"] for record in train}
     test_ids = {record["id"] for record in test}
@@ -220,7 +258,7 @@ def test_split_keeps_label_ratio_and_does_not_overlap():
 
 
 def test_split_is_repeatable_with_same_seed():
-    records = make_records(["HR", "CHEF"], per_label=10)
+    records = make_records(["HUMAN-RESOURCES", "FOOD-AND-BEVERAGES"], per_label=10)
 
     first = dataset.split_records(records, seed=7)
     second = dataset.split_records(records, seed=7)
@@ -229,17 +267,17 @@ def test_split_is_repeatable_with_same_seed():
 
 
 def test_split_rejects_label_with_single_record():
-    records = make_records(["HR"], per_label=5) + make_records(
-        ["CHEF"],
+    records = make_records(["HUMAN-RESOURCES"], per_label=5) + make_records(
+        ["FOOD-AND-BEVERAGES"],
         per_label=1,
     )
 
-    with pytest.raises(ValueError, match="CHEF"):
+    with pytest.raises(ValueError, match="FOOD-AND-BEVERAGES"):
         dataset.split_records(records)
 
 
 def test_write_and_read_records(tmp_path):
-    records = make_records(["HR"], per_label=2)
+    records = make_records(["HUMAN-RESOURCES"], per_label=2)
     records[0]["text"] = 'Có dấu, "ngoặc kép"\nvà xuống dòng'
     path = tmp_path / "nested" / "train.csv"
 
@@ -249,13 +287,13 @@ def test_write_and_read_records(tmp_path):
 
 
 def test_missing_labels():
-    records = make_records(["HR", "CHEF"], per_label=1)
+    records = make_records(["HUMAN-RESOURCES", "FOOD-AND-BEVERAGES"], per_label=1)
 
     missing = dataset.missing_labels(records)
 
-    assert "HR" not in missing
+    assert "HUMAN-RESOURCES" not in missing
     assert "SALES" in missing
-    assert len(missing) == 22
+    assert len(missing) == 41
 
 
 # ---- CV tiếng Việt ----
@@ -297,11 +335,11 @@ def test_build_vi_records_reports_problems(tmp_path):
     (cv_dir / "cv.docx").write_bytes(b"fake")
     labels_file = tmp_path / "labels.csv"
     write_labels(labels_file, [
-        "short.txt,HR",
-        "missing.pdf,HR",
-        "cv.docx,HR",
+        "short.txt,HUMAN-RESOURCES",
+        "missing.pdf,HUMAN-RESOURCES",
+        "cv.docx,HUMAN-RESOURCES",
         "x.pdf,Astronaut",
-        ",HR",
+        ",HUMAN-RESOURCES",
     ])
 
     records, problems = dataset.build_vi_records(cv_dir, labels_file)
@@ -368,7 +406,7 @@ def test_prepare_script_writes_all_outputs(tmp_path, monkeypatch):
             "Resume_str": record["text"],
             "Category": record["label"],
         }
-        for record in make_records(["HR", "CHEF"], per_label=5)
+        for record in make_records(["HUMAN-RESOURCES", "FOOD-AND-BEVERAGES"], per_label=5)
     ])
 
     assert prepare_data.main() == 0
@@ -378,6 +416,6 @@ def test_prepare_script_writes_all_outputs(tmp_path, monkeypatch):
 
     summary = json.loads(dataset.SUMMARY_FILE.read_text(encoding="utf-8"))
     assert summary["cleaning"]["kept"] == 10
-    assert summary["test"]["by_label"] == {"CHEF": 1, "HR": 1}
+    assert summary["test"]["by_label"] == {"FOOD-AND-BEVERAGES": 1, "HUMAN-RESOURCES": 1}
     assert summary["vietnamese_test"]["count"] == 0
     assert not dataset.VI_TEST_FILE.exists()

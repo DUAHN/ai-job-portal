@@ -62,7 +62,7 @@ def test_default_top_k():
 
 
 def test_get_open_jobs_returns_all_by_default(client, session_factory):
-    job_ids = create_jobs(client, ["CHEF"] * 4)
+    job_ids = create_jobs(client, ["FOOD-AND-BEVERAGES"] * 4)
 
     with session_factory() as database_session:
         jobs = match_service.get_open_jobs(database_session)
@@ -74,7 +74,7 @@ def test_get_open_jobs_returns_all_by_default(client, session_factory):
 
 def test_only_top_k_jobs_are_scored(client, session_factory, fake_model, monkeypatch):
     monkeypatch.setattr(config, "MATCH_TOP_K", 2)
-    job_ids = create_jobs(client, [IT, "CHEF", IT, "CHEF", "ACCOUNTANT"])
+    job_ids = create_jobs(client, [IT, "FOOD-AND-BEVERAGES", IT, "FOOD-AND-BEVERAGES", "ACCOUNTANT"])
 
     upload_it_cv(client)
 
@@ -84,7 +84,7 @@ def test_only_top_k_jobs_are_scored(client, session_factory, fake_model, monkeyp
 
 def test_oldest_job_is_found_when_it_matches_best(client, session_factory, fake_model, monkeypatch):
     monkeypatch.setattr(config, "MATCH_TOP_K", 1)
-    job_ids = create_jobs(client, [IT] + ["CHEF"] * 5)
+    job_ids = create_jobs(client, [IT] + ["FOOD-AND-BEVERAGES"] * 5)
 
     upload_it_cv(client)
 
@@ -93,7 +93,7 @@ def test_oldest_job_is_found_when_it_matches_best(client, session_factory, fake_
 
 def test_newest_job_cap_does_not_apply_with_embedding(client, session_factory, fake_model, monkeypatch):
     monkeypatch.setattr(match_service, "MAX_JOBS_WITHOUT_EMBEDDING", 2)
-    job_ids = create_jobs(client, [IT, "CHEF", "ACCOUNTANT", "CHEF", IT])
+    job_ids = create_jobs(client, [IT, "FOOD-AND-BEVERAGES", "ACCOUNTANT", "FOOD-AND-BEVERAGES", IT])
 
     upload_it_cv(client)
 
@@ -103,7 +103,7 @@ def test_newest_job_cap_does_not_apply_with_embedding(client, session_factory, f
 def test_without_embedding_newest_jobs_are_scored(client, session_factory, monkeypatch):
     monkeypatch.setattr(match_service, "MAX_JOBS_WITHOUT_EMBEDDING", 2)
     monkeypatch.setattr(config, "MATCH_TOP_K", 1)
-    job_ids = create_jobs(client, [IT, "CHEF", IT, "CHEF"])
+    job_ids = create_jobs(client, [IT, "FOOD-AND-BEVERAGES", IT, "FOOD-AND-BEVERAGES"])
 
     upload_it_cv(client)
 
@@ -112,7 +112,7 @@ def test_without_embedding_newest_jobs_are_scored(client, session_factory, monke
 
 
 def test_top_k_scores_equal_full_scoring(client, session_factory, fake_model, monkeypatch):
-    create_jobs(client, [IT, "CHEF", IT])
+    create_jobs(client, [IT, "FOOD-AND-BEVERAGES", IT])
     upload_it_cv(client)
 
     with session_factory() as database_session:
@@ -139,7 +139,7 @@ def test_top_k_scores_equal_full_scoring(client, session_factory, fake_model, mo
 
 def test_select_jobs_breaks_ties_by_newest(client, session_factory, fake_model, monkeypatch):
     monkeypatch.setattr(config, "MATCH_TOP_K", 2)
-    create_jobs(client, ["CHEF"] * 3)
+    create_jobs(client, ["FOOD-AND-BEVERAGES"] * 3)
 
     with session_factory() as database_session:
         from app.models import CV
@@ -155,7 +155,7 @@ def test_select_jobs_breaks_ties_by_newest(client, session_factory, fake_model, 
 
 def test_recommendations_list_scored_jobs(client, session_factory, fake_model, monkeypatch):
     monkeypatch.setattr(config, "MATCH_TOP_K", 3)
-    create_jobs(client, [IT, "CHEF", IT, "CHEF", IT, "ACCOUNTANT"])
+    create_jobs(client, [IT, "FOOD-AND-BEVERAGES", IT, "FOOD-AND-BEVERAGES", IT, "ACCOUNTANT"])
     headers = upload_it_cv(client)
 
     body = client.get("/candidate/job-recommendations", headers=headers).json()
@@ -169,7 +169,7 @@ def test_recommendations_list_scored_jobs(client, session_factory, fake_model, m
 
 def test_refresh_does_not_duplicate_matches(client, session_factory, fake_model, monkeypatch):
     monkeypatch.setattr(config, "MATCH_TOP_K", 2)
-    create_jobs(client, [IT, "CHEF", IT])
+    create_jobs(client, [IT, "FOOD-AND-BEVERAGES", IT])
     headers = upload_it_cv(client)
 
     response = client.post("/candidate/job-recommendations", headers=headers)

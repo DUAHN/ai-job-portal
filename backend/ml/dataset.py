@@ -213,7 +213,7 @@ def read_vi_labels(path: Path) -> tuple[dict[str, str], list[str]]:
             if label is None:
                 problems.append(
                     f"Dòng {line_number}: nhãn '{raw_label}' không có trong "
-                    "danh sách 24 ngành"
+                    "danh sách 43 ngành"
                 )
                 continue
 

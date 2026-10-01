@@ -24,7 +24,7 @@ FAKE_DIMENSION = 64
 # Mỗi ngành giả có bộ từ vựng riêng, cộng thêm các từ chung ngành nào cũng có.
 VOCABULARY = {
     "ACCOUNTANT": ["ketoan", "thue", "hachtoan", "baocao", "congno"],
-    "CHEF": ["bep", "monan", "thucdon", "nguyenlieu", "nauan"],
+    "FOOD-AND-BEVERAGES": ["bep", "monan", "thucdon", "nguyenlieu", "nauan"],
     "INFORMATION-TECHNOLOGY": ["python", "java", "api", "database", "server"],
 }
 COMMON_WORDS = ["kinhnghiem", "congty", "nam", "lamviec", "kynang"]
@@ -195,9 +195,9 @@ def test_each_config_learns_and_evaluates(config, fake_encoder):
     assert result.count == 15
     assert result.accuracy >= 0.9
     assert result.top2_accuracy >= result.accuracy
-    # Ma trận luôn đủ 24 ngành, kể cả ngành không có trong tập kiểm thử.
-    assert len(result.confusion) == 24
-    assert all(len(row) == 24 for row in result.confusion)
+    # Ma trận luôn đủ 43 ngành, kể cả ngành không có trong tập kiểm thử.
+    assert len(result.confusion) == 43
+    assert all(len(row) == 43 for row in result.confusion)
     assert sum(map(sum, result.confusion)) == 15
     assert set(result.per_label) == set(all_labels)
     assert result.per_label["SALES"]["support"] == 0
@@ -223,7 +223,7 @@ def test_evaluate_lists_mistakes(fake_encoder):
     )
 
     assert result.accuracy == 0.0
-    assert result.mistakes == [("ACCOUNTANT", "CHEF", 1)]
+    assert result.mistakes == [("ACCOUNTANT", "FOOD-AND-BEVERAGES", 1)]
 
 
 def fake_trained(name: str, cv_score: float) -> training.TrainedModel:
@@ -254,7 +254,7 @@ def test_select_deployed_only_picks_embedding_configs():
 
 def test_every_label_has_abbreviation():
     assert set(report.LABEL_ABBREVIATIONS) == set(INDUSTRY_LABELS)
-    assert len(set(report.LABEL_ABBREVIATIONS.values())) == 24
+    assert len(set(report.LABEL_ABBREVIATIONS.values())) == 43
 
 
 # ---- Script huấn luyện ----
@@ -363,7 +363,7 @@ def test_train_script_saves_model_and_report(
     confusion_lines = train.CONFUSION_FILE.read_text(
         encoding="utf-8-sig"
     ).splitlines()
-    assert len(confusion_lines) == 25
+    assert len(confusion_lines) == 44
 
     # Lần chạy thứ hai dùng lại vector đã lưu, không gọi lại mô hình.
     capsys.readouterr()

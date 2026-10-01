@@ -16,6 +16,7 @@ from sqlalchemy import select
 
 from app import config, explanation_service, industry_features, job_classifier
 from app.industry_filter import job_cv_labels, keeps_job
+from app.industry_labels import labels_in_groups
 from app.models import JobClassification
 from tests.helpers import build_pdf_bytes, create_candidate, create_employer, create_job
 from tests.industry_fakes import (
@@ -177,23 +178,24 @@ def classification(model_name, labels):
 def test_job_cv_labels_maps_domains_to_cv_labels():
     item = classification("job-embedding-svm-v1", ["it", "finance", "hr_legal"])
 
-    assert job_cv_labels(item, 1) == {IT}
-    assert job_cv_labels(item, 2) == {IT, "FINANCE", "ACCOUNTANT", "BANKING"}
+    assert job_cv_labels(item, 1) == labels_in_groups({"it", "data"})
+    assert job_cv_labels(item, 2) == labels_in_groups({"it", "data", "finance"})
 
 
 def test_domain_without_cv_labels_means_always_keep():
     item = classification("job-embedding-svm-v1", ["it", "logistics"])
 
     assert job_cv_labels(item, 2) is None
-    assert keeps_job(None, {"CHEF"}) is True
+    assert keeps_job(None, {"FOOD-AND-BEVERAGES"}) is True
 
 
 def test_old_cv_model_labels_are_used_as_they_are():
-    item = classification("embedding-logreg-v1", [IT, "CHEF"])
+    item = classification("embedding-logreg-v1", [IT, "FOOD-AND-BEVERAGES"])
 
-    assert job_cv_labels(item, 2) == {IT, "CHEF"}
-    assert keeps_job({IT, "CHEF"}, {"ACCOUNTANT"}) is False
-    assert keeps_job({IT, "CHEF"}, {"CHEF"}) is True
+    # Nhãn của mô hình CV được mở rộng ra cả nhóm cha của chúng.
+    assert job_cv_labels(item, 2) == labels_in_groups({"it", "food"})
+    assert keeps_job({IT, "FOOD-AND-BEVERAGES"}, {"ACCOUNTANT"}) is False
+    assert keeps_job({IT, "FOOD-AND-BEVERAGES"}, {"FOOD-AND-BEVERAGES"}) is True
 
 
 # ---- Bộ lọc qua API ----

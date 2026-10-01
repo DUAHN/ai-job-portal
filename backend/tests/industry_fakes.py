@@ -22,7 +22,7 @@ FAKE_DIMENSION = 64
 # Mỗi ngành giả có bộ từ vựng riêng.
 VOCABULARY = {
     "ACCOUNTANT": ["ketoan", "thue", "hachtoan", "baocao", "congno"],
-    "CHEF": ["bep", "monan", "thucdon", "nguyenlieu", "nauan"],
+    "FOOD-AND-BEVERAGES": ["bep", "monan", "thucdon", "nguyenlieu", "nauan"],
     "INFORMATION-TECHNOLOGY": ["python", "java", "api", "database", "server"],
 }
 COMMON_WORDS = ["kinhnghiem", "congty", "nam", "lamviec", "kynang"]

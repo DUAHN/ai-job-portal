@@ -7,7 +7,7 @@ Script này đo xem mô hình đoán ngành của tin tuyển dụng đúng tớ
 Dữ liệu: bộ VietJobs (48.092 tin tuyển dụng tiếng Việt từ TopCV, năm 2025),
 mỗi tin đã gán một trong 16 nhóm nghề. Tải về theo backend/data/README.md.
 
-Vì 16 nhóm của VietJobs rộng hơn 24 ngành của mô hình, mỗi nhóm được ánh xạ
+Vì 16 nhóm của VietJobs rộng hơn 43 nhãn của mô hình, mỗi nhóm được ánh xạ
 sang một tập ngành chấp nhận được (VIETJOBS_DOMAINS trong app/job_domains.py).
 Một dự đoán được tính là đúng nếu ngành dự đoán nằm trong tập đó. Ba nhóm
 không có ngành tương ứng (Logistics, Ngôn ngữ và biên dịch, Nghề khác) bị loại

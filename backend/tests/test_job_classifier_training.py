@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from app import embedding, industry_classifier
+from app.industry_labels import labels_in_groups
 from app.job_domains import DOMAIN_LABELS
 from ml import train_job_classifier as job_train
 from ml import training
@@ -129,7 +130,7 @@ def test_top_two_orders_by_probability():
 
 def test_label_set_from_domains():
     assert job_train.label_set_from_domains(["it", "finance"]) == (
-        {"INFORMATION-TECHNOLOGY"} | DOMAIN_LABELS["finance"]
+        DOMAIN_LABELS["it"] | DOMAIN_LABELS["finance"]
     )
     # Nhóm nghề không có ngành CV tương ứng thì tin luôn được giữ.
     assert job_train.label_set_from_domains(["it", "logistics"]) is None
@@ -179,9 +180,9 @@ def test_old_and_new_label_sets():
     old = FakePipeline(["HR", "SALES", "INFORMATION-TECHNOLOGY"], [[0.2, 0.3, 0.5]])
     new = FakePipeline(["it", "finance", "logistics"], [[0.7, 0.2, 0.1], [0.1, 0.3, 0.6]])
 
-    assert job_train.old_label_sets(old, None) == [{"INFORMATION-TECHNOLOGY", "SALES"}]
+    assert job_train.old_label_sets(old, None) == [labels_in_groups({"it", "sales"})]
     assert job_train.new_label_sets(new, None) == [
-        {"INFORMATION-TECHNOLOGY"} | DOMAIN_LABELS["finance"],
+        DOMAIN_LABELS["it"] | DOMAIN_LABELS["finance"],
         None,
     ]
 
@@ -226,7 +227,7 @@ def test_main_compares_old_and_new_filters(tmp_path, fake_encoder, output_paths,
     folder = write_dataset(tmp_path)
 
     # Mô hình CV giả luôn đoán Bán hàng rồi Nhân sự cho mọi tin.
-    old_pipeline = FakePipeline(["HR", "SALES", "CHEF"], [[0.3, 0.6, 0.1]])
+    old_pipeline = FakePipeline(["HR", "SALES", "FOOD-AND-BEVERAGES"], [[0.3, 0.6, 0.1]])
 
     class OldPipeline:
         classes_ = old_pipeline.classes_
