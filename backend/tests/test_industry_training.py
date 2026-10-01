@@ -171,6 +171,25 @@ def test_top_k_accuracy():
     assert training.top_k_accuracy([], classes, [], 2) == 0.0
 
 
+def test_group_top_k_accuracy_counts_labels_of_same_group_as_correct():
+    # Java và .NET cùng nhóm "it"; Database thuộc nhóm "data".
+    classes = ["JAVA-DEVELOPER", "DOTNET-DEVELOPER", "DATABASE", "FINANCE"]
+    probabilities = [
+        [0.1, 0.6, 0.2, 0.1],  # đoán .NET, thật là Java: đúng nhóm
+        [0.1, 0.2, 0.6, 0.1],  # đoán Database, thật là Java: sai nhóm
+        [0.4, 0.1, 0.3, 0.2],  # top-2 là Java và Database, thật là Finance
+    ]
+    truth = ["JAVA-DEVELOPER", "JAVA-DEVELOPER", "FINANCE"]
+
+    assert training.group_top_k_accuracy(probabilities, classes, truth, 1) == (
+        pytest.approx(1 / 3)
+    )
+    assert training.group_top_k_accuracy(probabilities, classes, truth, 2) == (
+        pytest.approx(2 / 3)
+    )
+    assert training.group_top_k_accuracy([], classes, [], 2) == 0.0
+
+
 @pytest.mark.parametrize("config", training.CONFIGS, ids=lambda c: c.name)
 def test_each_config_learns_and_evaluates(config, fake_encoder):
     train_records = make_records(per_label=15, seed=1, prefix="train")

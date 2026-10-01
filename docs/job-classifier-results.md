@@ -2,7 +2,7 @@
 
 File này do script `backend/ml/train_job_classifier.py` tự tạo. Không sửa tay; chạy lại script để cập nhật.
 
-- Ngày chạy: 2026-09-29 14:33 UTC
+- Ngày chạy: 2026-10-01 14:25 UTC
 - Mô hình embedding: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`
 - Python 3.14.4, scikit-learn 1.9.1
 - Lấy tối đa 1500 tin mỗi nhóm nghề, hạt giống 42. Hệ số C chọn trong {0.1, 1, 10, 100} bằng kiểm định chéo 5 phần trên tập huấn luyện, theo macro F1.
@@ -42,10 +42,10 @@ File này do script `backend/ml/train_job_classifier.py` tự tạo. Không sử
 
 | Cấu hình | C | Macro F1 (CV 5 phần) | Accuracy | Macro F1 | Top-2 | Thời gian huấn luyện |
 |---|---:|---:|---:|---:|---:|---:|
-| TF-IDF + Logistic Regression | 1 | 0.634 | 65.0% | 0.648 | 83.1% | 163 giây |
-| TF-IDF + SVM tuyến tính | 0.1 | 0.624 | 64.6% | 0.629 | 83.6% | 454 giây |
-| Embedding + Logistic Regression | 10 | 0.586 | 61.7% | 0.603 | 77.0% | 14 giây |
-| Embedding + SVM tuyến tính (chọn) | 1 | 0.595 | 63.2% | 0.608 | 79.8% | 202 giây |
+| TF-IDF + Logistic Regression | 1 | 0.634 | 65.0% | 0.648 | 83.1% | 150 giây |
+| TF-IDF + SVM tuyến tính | 0.1 | 0.624 | 64.6% | 0.629 | 83.6% | 483 giây |
+| Embedding + Logistic Regression | 10 | 0.586 | 61.7% | 0.603 | 77.0% | 13 giây |
+| Embedding + SVM tuyến tính (chọn) | 1 | 0.595 | 63.2% | 0.608 | 79.8% | 186 giây |
 
 Chỉ cấu hình embedding được đưa vào hệ thống vì mô hình đa ngôn ngữ đọc được cả tin tiếng Anh; hai cấu hình TF-IDF chỉ làm mốc so sánh. Trong hai cấu hình embedding, chọn cấu hình có macro F1 kiểm định chéo cao hơn.
 
@@ -90,44 +90,44 @@ Các cặp nhầm lẫn nhiều nhất:
 | Chỉ số | Bộ lọc cũ (mô hình CV đoán tin) | Bộ lọc mới (mô hình nhóm nghề) |
 |---|---:|---:|
 | Số tin được đo | 3253 | 3253 |
-| Giữ đúng: tin còn lại cho CV cùng lĩnh vực | 57.1% | 84.5% |
-| Loại đúng: tin bị loại với CV lĩnh vực không liên quan | 88.8% | 81.0% |
+| Giữ đúng: tin còn lại cho CV cùng lĩnh vực | 56.9% | 84.5% |
+| Loại đúng: tin bị loại với CV lĩnh vực không liên quan | 89.3% | 81.0% |
 | Tin luôn được giữ vì một nhóm nghề đoán ra không có ngành CV tương ứng | 0.0% | 8.2% |
 
 Giữ đúng càng cao thì bộ lọc càng ít loại oan tin phù hợp. Loại đúng càng cao thì bộ lọc càng bớt được tin khác ngành. Bộ lọc tốt cần cả hai.
 
 | Nhóm nghề | Giữ đúng (cũ) | Giữ đúng (mới) |
 |---|---:|---:|
-| Công nghệ thông tin, kỹ thuật số | 44.0% | 85.3% |
-| Điện, điện tử, viễn thông | 67.1% | 86.3% |
-| Thiết kế, nghệ thuật, giải trí, báo chí | 77.7% | 84.3% |
-| Marketing, truyền thông, quảng cáo | 71.3% | 88.7% |
-| Tài chính, kế toán, ngân hàng, bảo hiểm | 85.7% | 91.3% |
-| Kinh doanh, bán hàng, chăm sóc khách hàng | 64.3% | 78.7% |
+| Công nghệ thông tin, kỹ thuật số | 64.3% | 85.3% |
+| Điện, điện tử, viễn thông | 59.0% | 86.3% |
+| Thiết kế, nghệ thuật, giải trí, báo chí | 52.7% | 84.3% |
+| Marketing, truyền thông, quảng cáo | 76.3% | 88.7% |
+| Tài chính, kế toán, ngân hàng, bảo hiểm | 80.7% | 91.3% |
+| Kinh doanh, bán hàng, chăm sóc khách hàng | 50.7% | 78.7% |
 | Sản xuất, lao động phổ thông, cơ khí | 53.7% | 81.0% |
-| Du lịch, nhà hàng khách sạn, dịch vụ | 22.3% | 82.7% |
-| Nhân sự, hành chính, pháp lý, tư vấn | 38.7% | 82.7% |
-| Xây dựng, kiến trúc, bất động sản | 53.3% | 82.0% |
-| Giáo dục, đào tạo, nghiên cứu | 51.7% | 90.0% |
-| Y tế, dược phẩm, công nghệ sinh học | 62.2% | 83.5% |
-| Nông nghiệp, năng lượng, môi trường | 54.7% | 84.4% |
+| Du lịch, nhà hàng khách sạn, dịch vụ | 15.7% | 82.7% |
+| Nhân sự, hành chính, pháp lý, tư vấn | 83.7% | 82.7% |
+| Xây dựng, kiến trúc, bất động sản | 53.7% | 82.0% |
+| Giáo dục, đào tạo, nghiên cứu | 62.2% | 90.0% |
+| Y tế, dược phẩm, công nghệ sinh học | 3.1% | 83.5% |
+| Nông nghiệp, năng lượng, môi trường | 50.0% | 84.4% |
 
 ## 5. Ánh xạ nhóm nghề sang ngành của CV
 
 | Nhóm nghề | Ngành CV tương ứng |
 |---|---|
-| Công nghệ thông tin, kỹ thuật số | Công nghệ thông tin |
-| Điện, điện tử, viễn thông | Kỹ thuật |
-| Thiết kế, nghệ thuật, giải trí, báo chí | Thiết kế, Nghệ thuật, Truyền thông số |
+| Công nghệ thông tin, kỹ thuật số | Blockchain, Khoa học dữ liệu, Cơ sở dữ liệu, DevOps, Lập trình .NET, Lập trình ETL, Công nghệ thông tin, Lập trình Java, Kỹ sư an ninh mạng, Lập trình Python, Lập trình React, Lập trình SAP, Lập trình SQL, Kiểm thử phần mềm, Thiết kế web |
+| Điện, điện tử, viễn thông | Kỹ thuật điện, Kỹ sư cơ khí |
+| Thiết kế, nghệ thuật, giải trí, báo chí | Nghệ thuật, Thiết kế, Truyền thông số, Quan hệ công chúng |
 | Marketing, truyền thông, quảng cáo | Truyền thông số, Quan hệ công chúng |
-| Tài chính, kế toán, ngân hàng, bảo hiểm | Tài chính, Kế toán, Ngân hàng |
-| Kinh doanh, bán hàng, chăm sóc khách hàng | Bán hàng, Phát triển kinh doanh, Dịch vụ thuê ngoài (BPO) |
-| Sản xuất, lao động phổ thông, cơ khí | Kỹ thuật, Ô tô, May mặc, thời trang |
-| Du lịch, nhà hàng khách sạn, dịch vụ | Đầu bếp, ẩm thực, Hàng không, Thể hình, thể thao |
-| Nhân sự, hành chính, pháp lý, tư vấn | Nhân sự, Luật, Tư vấn |
-| Xây dựng, kiến trúc, bất động sản | Xây dựng |
+| Tài chính, kế toán, ngân hàng, bảo hiểm | Kế toán, Ngân hàng, Tài chính |
+| Kinh doanh, bán hàng, chăm sóc khách hàng | Dịch vụ thuê ngoài (BPO), Bán hàng |
+| Sản xuất, lao động phổ thông, cơ khí | May mặc, thời trang, Ô tô, Kỹ thuật điện, Kỹ sư cơ khí |
+| Du lịch, nhà hàng khách sạn, dịch vụ | Hàng không, Ẩm thực, đồ uống |
+| Nhân sự, hành chính, pháp lý, tư vấn | Luật, Phân tích nghiệp vụ, Tư vấn, Nhân sự, Quản lý, Quản lý vận hành, Quản lý dự án (PMO) |
+| Xây dựng, kiến trúc, bất động sản | Kiến trúc, Xây dựng, Kỹ sư dân dụng |
 | Giáo dục, đào tạo, nghiên cứu | Giáo dục |
-| Y tế, dược phẩm, công nghệ sinh học | Y tế, chăm sóc sức khỏe |
+| Y tế, dược phẩm, công nghệ sinh học | Y tế, sức khỏe, thể hình |
 | Nông nghiệp, năng lượng, môi trường | Nông nghiệp |
 | Logistics, vận tải, chuỗi cung ứng | không có, tin luôn được giữ |
 | Ngôn ngữ, biên phiên dịch | không có, tin luôn được giữ |

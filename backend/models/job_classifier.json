@@ -25,15 +25,31 @@
   ],
   "domain_labels": {
     "it": [
-      "INFORMATION-TECHNOLOGY"
+      "BLOCKCHAIN",
+      "DATA-SCIENCE",
+      "DATABASE",
+      "DEVOPS",
+      "DOTNET-DEVELOPER",
+      "ETL-DEVELOPER",
+      "INFORMATION-TECHNOLOGY",
+      "JAVA-DEVELOPER",
+      "NETWORK-SECURITY-ENGINEER",
+      "PYTHON-DEVELOPER",
+      "REACT-DEVELOPER",
+      "SAP-DEVELOPER",
+      "SQL-DEVELOPER",
+      "TESTING",
+      "WEB-DESIGNING"
     ],
     "electrical": [
-      "ENGINEERING"
+      "ELECTRICAL-ENGINEERING",
+      "MECHANICAL-ENGINEER"
     ],
     "design": [
       "ARTS",
-      "DESIGNER",
-      "DIGITAL-MEDIA"
+      "DESIGNING",
+      "DIGITAL-MEDIA",
+      "PUBLIC-RELATIONS"
     ],
     "marketing": [
       "DIGITAL-MEDIA",
@@ -46,32 +62,37 @@
     ],
     "sales": [
       "BPO",
-      "BUSINESS-DEVELOPMENT",
       "SALES"
     ],
     "manufacturing": [
       "APPAREL",
       "AUTOMOBILE",
-      "ENGINEERING"
+      "ELECTRICAL-ENGINEERING",
+      "MECHANICAL-ENGINEER"
     ],
     "tourism": [
       "AVIATION",
-      "CHEF",
-      "FITNESS"
+      "FOOD-AND-BEVERAGES"
     ],
     "hr_legal": [
       "ADVOCATE",
+      "BUSINESS-ANALYST",
       "CONSULTANT",
-      "HR"
+      "HUMAN-RESOURCES",
+      "MANAGEMENT",
+      "OPERATIONS-MANAGER",
+      "PMO"
     ],
     "construction": [
-      "CONSTRUCTION"
+      "ARCHITECTURE",
+      "BUILDING-AND-CONSTRUCTION",
+      "CIVIL-ENGINEER"
     ],
     "education": [
-      "TEACHER"
+      "EDUCATION"
     ],
     "healthcare": [
-      "HEALTHCARE"
+      "HEALTH-AND-FITNESS"
     ],
     "agriculture": [
       "AGRICULTURE"
@@ -85,7 +106,7 @@
   "test_accuracy": 0.6315,
   "test_macro_f1": 0.6079,
   "test_top2_accuracy": 0.7978,
-  "trained_at": "2026-09-29 14:33 UTC",
+  "trained_at": "2026-10-01 14:25 UTC",
   "python": "3.14.4",
   "sklearn": "1.9.1"
 }

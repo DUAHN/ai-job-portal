@@ -31,6 +31,8 @@ from sklearn.model_selection import GridSearchCV, StratifiedKFold
 from sklearn.pipeline import Pipeline
 from sklearn.svm import LinearSVC
 
+from app.industry_labels import group_of
+
 
 RANDOM_SEED = 42
 CV_FOLDS = 5
@@ -202,6 +204,27 @@ def top_k_accuracy(
     return hits / len(true_labels)
 
 
+# Tỉ lệ mẫu có nhóm cha của nhãn đúng nằm trong nhóm cha của k nhãn cao nhất.
+# Với k = 2 đây chính là điều kiện bộ lọc tin tuyển dụng cần: nhầm Java thành
+# .NET vẫn tính là đúng vì cùng nhóm Công nghệ thông tin.
+def group_top_k_accuracy(
+    probabilities,
+    classes: list[str],
+    true_labels: list[str],
+    k: int,
+) -> float:
+    if not true_labels:
+        return 0.0
+
+    top_indexes = np.argsort(-np.asarray(probabilities), axis=1)[:, :k]
+    hits = sum(
+        group_of(label) in {group_of(classes[index]) for index in row}
+        for label, row in zip(true_labels, top_indexes)
+    )
+
+    return hits / len(true_labels)
+
+
 # Các ngưỡng độ tin cậy được thử khi phân tích nên lọc tin theo ngành lúc nào.
 CONFIDENCE_THRESHOLDS = [0.0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
 
@@ -255,6 +278,8 @@ class Evaluation:
     macro_f1: float
     weighted_f1: float
     top2_accuracy: float
+    group_accuracy: float = 0.0
+    group_top2_accuracy: float = 0.0
     labels: list[str] = field(default_factory=list)
     per_label: dict[str, dict[str, float]] = field(default_factory=dict)
     confusion: list[list[int]] = field(default_factory=list)
@@ -263,7 +288,7 @@ class Evaluation:
 
 
 # Đánh giá một mô hình đã huấn luyện trên một tập dữ liệu.
-# labels là danh sách nhãn đầy đủ, để ma trận nhầm lẫn luôn đủ 24 hàng
+# labels là danh sách nhãn đầy đủ, để ma trận nhầm lẫn luôn đủ 43 hàng
 # kể cả khi tập kiểm thử thiếu một vài ngành.
 def evaluate(
     model: TrainedModel,
@@ -323,6 +348,10 @@ def evaluate(
         macro_f1=float(macro[2]),
         weighted_f1=float(weighted[2]),
         top2_accuracy=top_k_accuracy(probabilities, classes, true_labels, 2),
+        group_accuracy=group_top_k_accuracy(probabilities, classes, true_labels, 1),
+        group_top2_accuracy=group_top_k_accuracy(
+            probabilities, classes, true_labels, 2
+        ),
         labels=list(labels),
         per_label=per_label,
         confusion=confusion_matrix(
