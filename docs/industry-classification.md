@@ -9,13 +9,17 @@ Phương án đã chốt:
 - Vector hóa văn bản bằng `app/embedding.py` đã có, rồi huấn luyện bộ phân loại
   scikit-learn (Logistic Regression hoặc SVM).
 - Không fine-tune Sentence Transformers, không huấn luyện LLM.
-- Giữ nguyên 24 ngành của bộ dữ liệu gốc (`app/industry_labels.py`).
+- Giữ nguyên 43 ngành của bộ dữ liệu gốc ResumeAtlas (`app/industry_labels.py`).
+- Vì nhiều ngành là vai trò lập trình hoặc dữ liệu rất gần nhau (Java, .NET, SQL,
+  ETL...), 43 ngành được gom thành 18 nhóm cha (`INDUSTRY_GROUPS`). Bộ lọc tin
+  tuyển dụng so khớp theo nhóm cha, nên nhầm Java với .NET không làm mất tin.
+  Giao diện vẫn hiện ngành chi tiết.
 
 ## Dữ liệu
 
 | Nguồn | Vai trò | Nơi lưu |
 |---|---|---|
-| Kaggle Resume Dataset (`Resume.csv`, khoảng 2400 CV tiếng Anh) | Huấn luyện (80%) và kiểm thử (20%) | `backend/data/raw/` |
+| ResumeAtlas (Hugging Face `ahmedheakl/resume-atlas`, 13.389 dòng, 43 ngành, giấy phép MIT; còn 11.573 CV sau làm sạch) | Huấn luyện (80%) và kiểm thử (20%) | `backend/data/raw/` |
 | 30–50 CV tiếng Việt tự thu, tự gán nhãn | Chỉ kiểm thử, không đưa vào huấn luyện | `backend/data/private/` |
 
 Toàn bộ `backend/data/` nằm trong `.gitignore`, chỉ trừ `README.md` và file mẫu
@@ -29,11 +33,14 @@ Toàn bộ `backend/data/` nằm trong `.gitignore`, chỉ trừ `README.md` và
 
 Script `backend/ml/prepare_data.py` làm lần lượt:
 
-1. Đọc cột `Resume_str` và `Category` của `Resume.csv`.
+1. Đọc cột `Text` và `Category` của `resume_atlas.csv` (tải bằng
+   `.venv\Scripts\python.exe -m ml.download_resume_atlas`).
 2. Làm sạch văn bản bằng `app/industry_text.py`: chuẩn hóa Unicode, bỏ ký tự
    điều khiển, email, đường link, số điện thoại và khoảng trắng thừa. Hàm này
    được dùng lại khi dự đoán nên văn bản luôn được xử lý giống nhau.
-3. Loại dòng có nhãn không thuộc 24 ngành, CV dưới 30 từ và CV trùng nội dung.
+3. Loại dòng có nhãn không thuộc 43 ngành, CV dưới 30 từ, CV trùng nội dung, CV
+   gần trùng (cùng 50 từ đầu) và CV cùng nội dung nhưng bị gán nhiều nhãn khác
+   nhau (dữ liệu mâu thuẫn, khoảng 400 dòng).
 4. Chia 80/20 theo tỉ lệ từng ngành (stratified), hạt giống ngẫu nhiên 42.
 5. Đọc CV tiếng Việt trong `data/private/cvs/` theo nhãn trong
    `data/private/labels.csv`. Bản ghi được đánh mã `vi-001`, `vi-002`... để tên
@@ -164,19 +171,23 @@ trên danh sách gợi ý.
 Theo bảng "Ngưỡng độ tin cậy" trong `docs/industry-classification-results.md`
 của lần huấn luyện hiện tại:
 
-| Ngưỡng | Tập Kaggle: tỉ lệ CV được lọc | Top-2 đúng | CV tiếng Việt: tỉ lệ CV được lọc | Top-2 đúng |
+| Ngưỡng | Tập ResumeAtlas: tỉ lệ CV được lọc | Top-2 đúng | CV tiếng Việt: tỉ lệ CV được lọc | Top-2 đúng |
 |---:|---:|---:|---:|---:|
-| 0.0 (luôn lọc) | 100% | 73,8% | 100% | 89,6% |
-| 0.4 | 66,6% | 83,7% | 79,2% | 92,1% |
-| **0.5** | **53,7%** | **86,9%** | **66,7%** | **100%** |
-| 0.6 | 44,5% | 88,7% | 52,1% | 100% |
+| 0.0 (luôn lọc) | 100% | 81,3% | 100% | 90,0% |
+| 0.4 | 75,2% | 89,9% | 90,0% | 88,9% |
+| **0.5** | **64,8%** | **92,7%** | **83,3%** | **92,0%** |
+| 0.6 | 53,2% | 94,6% | 73,3% | 95,5% |
 
-- Nếu luôn lọc, khoảng 1/4 CV tiếng Anh sẽ bị bỏ mất các tin đúng ngành.
-- Ở ngưỡng 0.5, trong nhóm CV được lọc có gần 87% (tiếng Anh) và 100% (tiếng
-  Việt) CV có ngành đúng nằm trong 2 ngành đầu. Hơn một nửa số CV vẫn được lọc.
-- Lên 0.6 thì độ đúng tăng thêm rất ít nhưng số CV được lọc giảm rõ.
-- Dùng top-2 thay vì chỉ 1 ngành vì top-1 ở ngưỡng 0.5 chỉ đúng 78,3% trên tập
-  Kaggle.
+- Nếu luôn lọc, gần 1/5 CV tiếng Anh sẽ bị bỏ mất các tin đúng ngành (đo theo
+  ngành chi tiết, chưa tính việc gom nhóm cha).
+- Ở ngưỡng 0.5, trong nhóm CV được lọc có gần 93% (tiếng Anh) và 92% (tiếng
+  Việt) CV có ngành đúng nằm trong 2 ngành đầu. Gần 2/3 số CV vẫn được lọc.
+- Lên 0.6 thì độ đúng tăng thêm khoảng 2 điểm nhưng số CV được lọc giảm rõ.
+- Dùng top-2 thay vì chỉ 1 ngành vì top-1 ở ngưỡng 0.5 chỉ đúng 87,5% trên tập
+  ResumeAtlas.
+- Khi so theo nhóm cha, tỉ lệ đúng cao hơn: Top-2 nhóm cha đạt 85,2% trên toàn
+  tập kiểm thử (không áp ngưỡng) và 96,7% trên CV tiếng Việt, xem
+  `docs/industry-classification-results.md`.
 
 Ba giá trị trên đổi được bằng biến môi trường, không cần sửa code:
 
@@ -206,10 +217,11 @@ năm 2025, mỗi tin gán một trong 16 nhóm nghề. Cách tải xem `backend/
 Bài báo giới thiệu: *VietJobs: A Vietnamese Job Advertisement Dataset*
 (arXiv 2603.05262, LREC 2026).
 
-16 nhóm nghề rộng hơn 24 ngành của mô hình, nên mỗi nhóm được ánh xạ sang một
-tập ngành chấp nhận được, khai báo trong `VIETJOBS_DOMAINS` của
-`app/job_domains.py`. Ví dụ nhóm "Tài chính, kế toán, ngân hàng, bảo hiểm" chấp nhận FINANCE, ACCOUNTANT,
-BANKING. Ba nhóm không có ngành tương ứng (Logistics, Ngôn ngữ và biên dịch,
+16 nhóm nghề rộng hơn 43 ngành của mô hình, nên mỗi nhóm được ánh xạ sang một
+tập nhóm cha chấp nhận được (`app/job_domains.py`), rồi mở thành mọi ngành thuộc
+các nhóm cha đó. Ví dụ nhóm "Công nghệ thông tin, kỹ thuật số" chấp nhận hai
+nhóm cha "Công nghệ thông tin" và "Dữ liệu", tức mọi ngành lập trình, DevOps,
+Kiểm thử, Khoa học dữ liệu, SQL, ETL... Ba nhóm không có ngành tương ứng (Logistics, Ngôn ngữ và biên dịch,
 Nghề khác) bị loại khỏi đánh giá.
 
 | Chỉ số | Cách tính |

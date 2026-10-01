@@ -245,7 +245,7 @@ Các biến còn lại của phần so khớp, phân loại ngành, OCR và LLM 
 - `frontend\.env.local`
 - File CV thật và mọi dữ liệu cá nhân của ứng viên
 - Thư mục `uploads/`
-- Dữ liệu trong `backend/data/` (bộ Kaggle, CV tiếng Việt tự thu, kết quả chấm
+- Dữ liệu trong `backend/data/` (bộ ResumeAtlas, CV tiếng Việt tự thu, kết quả chấm
   tay lời giải thích)
 - API key của LLM
 
