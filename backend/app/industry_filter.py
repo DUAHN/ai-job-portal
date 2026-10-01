@@ -4,8 +4,9 @@ Quy tắc lọc (các ngưỡng nằm trong app/config.py):
 
 1. CV phải có kết quả phân loại, và độ tin cậy đạt INDUSTRY_FILTER_MIN_CONFIDENCE
    (mặc định 0.5). Chưa đạt thì không lọc, vì mô hình chưa chắc chắn.
-2. Lấy 2 ngành cao nhất của CV và 2 ngành cao nhất của từng tin. Tin được giữ
-   nếu hai nhóm này có ít nhất một ngành chung.
+2. Lấy 2 ngành cao nhất của CV và 2 ngành cao nhất của từng tin. Mỗi ngành
+   được mở rộng thành mọi nhãn cùng nhóm cha (ví dụ Java và .NET cùng nhóm
+   Công nghệ thông tin). Tin được giữ nếu hai tập này có ít nhất một nhãn chung.
 3. Tin chưa phân loại được (quá ít chữ) luôn được giữ, không loại oan.
 4. Lọc xong còn ít hơn INDUSTRY_FILTER_MIN_JOBS tin thì bỏ lọc, chấm toàn bộ.
 
@@ -27,6 +28,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app import classification_service, config, industry_classifier, job_classifier
+from app.industry_labels import expand_to_groups
 from app.job_domains import cv_labels_for_domains
 from app.job_skills import build_job_text
 from app.models import CV, Job, JobClassification
@@ -51,7 +53,9 @@ class FilterResult:
 
 # Các ngành cao nhất trong danh sách top_labels đã lưu.
 def top_label_set(top_labels: list[dict[str, object]] | None, count: int) -> set[str]:
-    return {str(item["label"]) for item in (top_labels or [])[:count]}
+    return expand_to_groups(
+        {str(item["label"]) for item in (top_labels or [])[:count]}
+    )
 
 
 # Xóa nhóm ngành của một tin, dùng khi nhà tuyển dụng sửa nội dung tin.
@@ -86,7 +90,7 @@ def job_cv_labels(item: JobClassification, count: int) -> set[str] | None:
     if job_classifier.is_job_model_name(item.model_name):
         return cv_labels_for_domains(top)
 
-    return set(top)
+    return expand_to_groups(set(top))
 
 
 # Bộ lọc giữ tin nếu các ngành của tin có ít nhất một ngành chung với CV.

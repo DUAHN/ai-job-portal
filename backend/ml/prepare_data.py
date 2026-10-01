@@ -68,28 +68,29 @@ def prepare_vi_set() -> dict[str, object]:
 
 
 def main() -> int:
-    if not dataset.KAGGLE_FILE.is_file():
+    if not dataset.RESUME_ATLAS_FILE.is_file():
         print(
-            "Không tìm thấy data/raw/Resume.csv.\n"
-            "Hãy tải bộ Resume Dataset trên Kaggle, giải nén rồi chép file "
-            "Resume.csv vào backend/data/raw/."
+            "Không tìm thấy data/raw/resume_atlas.csv.\n"
+            "Hãy chạy: .venv\\Scripts\\python.exe -m ml.download_resume_atlas"
         )
         return 1
 
-    print("Đang đọc data/raw/Resume.csv ...")
+    print("Đang đọc data/raw/resume_atlas.csv ...")
 
     try:
-        rows = dataset.read_kaggle_rows(dataset.KAGGLE_FILE)
+        rows = dataset.read_resume_atlas_rows(dataset.RESUME_ATLAS_FILE)
     except ValueError as error:
         print(error)
         return 1
 
-    records, stats = dataset.clean_kaggle_rows(rows)
+    records, stats = dataset.clean_resume_atlas_rows(rows)
 
     print(
         f"Tổng {stats['total']} dòng, giữ lại {stats['kept']}. "
         f"Loại: {stats['unknown_label']} nhãn lạ, "
-        f"{stats['too_short']} quá ngắn, {stats['duplicate']} trùng lặp."
+        f"{stats['too_short']} quá ngắn, {stats['duplicate']} trùng lặp, "
+        f"{stats['near_duplicate']} gần trùng, "
+        f"{stats['conflicting_label']} bị gán nhiều nhãn khác nhau."
     )
 
     try:
@@ -109,7 +110,7 @@ def main() -> int:
     vi_summary = prepare_vi_set()
 
     summary = {
-        "source": "Kaggle Resume Dataset (Resume.csv)",
+        "source": "ResumeAtlas (ahmedheakl/resume-atlas)",
         "cleaning": stats,
         "min_words": dataset.MIN_WORDS,
         "test_size": dataset.TEST_SIZE,

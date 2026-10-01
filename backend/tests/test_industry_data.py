@@ -9,8 +9,14 @@ import csv
 import pytest
 
 from app.industry_labels import (
+    INDUSTRY_GROUPS,
     INDUSTRY_LABELS,
+    LABEL_GROUPS,
+    expand_to_groups,
+    group_display_name,
+    group_of,
     label_display_name,
+    labels_in_groups,
     normalize_label,
 )
 from app.industry_text import (
@@ -27,17 +33,14 @@ def fake_resume(topic: str, words: int = 40) -> str:
     return " ".join(f"{topic}{index}" for index in range(words))
 
 
-# Ghi một file giống Resume.csv của Kaggle.
-def write_kaggle_file(path, rows: list[dict[str, str]]) -> None:
+# Ghi một file giống train.csv của ResumeAtlas (hai cột Category và Text).
+def write_atlas_file(path, rows: list[dict[str, str]]) -> None:
     with path.open("w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(
-            file,
-            fieldnames=["ID", "Resume_str", "Resume_html", "Category"],
-        )
+        writer = csv.DictWriter(file, fieldnames=["Category", "Text"])
         writer.writeheader()
 
         for row in rows:
-            writer.writerow({"Resume_html": "<p></p>", **row})
+            writer.writerow(row)
 
 
 # Tạo nhiều CV giả cho nhiều ngành, mỗi ngành cùng số lượng.
@@ -55,9 +58,41 @@ def make_records(labels: list[str], per_label: int) -> list[dict[str, str]]:
 
 # ---- Nhãn ngành ----
 
-def test_there_are_twenty_four_labels_with_vietnamese_names():
-    assert len(INDUSTRY_LABELS) == 24
+def test_there_are_forty_three_labels_with_vietnamese_names():
+    assert len(INDUSTRY_LABELS) == 43
     assert all(name.strip() for name in INDUSTRY_LABELS.values())
+
+
+def test_every_label_belongs_to_exactly_one_group():
+    grouped = [
+        label
+        for _name, labels in INDUSTRY_GROUPS.values()
+        for label in labels
+    ]
+
+    assert sorted(grouped) == sorted(INDUSTRY_LABELS)
+    assert set(LABEL_GROUPS) == set(INDUSTRY_LABELS)
+
+
+def test_group_helpers():
+    assert group_of("JAVA-DEVELOPER") == "it"
+    assert group_of("ETL-DEVELOPER") == "data"
+    assert group_of("Astronaut") is None
+    assert group_display_name("data") == "Dữ liệu"
+    assert group_display_name("zzz") == "zzz"
+    assert labels_in_groups({"data"}) == {
+        "DATA-SCIENCE", "SQL-DEVELOPER", "DATABASE", "ETL-DEVELOPER",
+    }
+
+
+def test_expand_to_groups_adds_labels_of_same_group():
+    expanded = expand_to_groups({"JAVA-DEVELOPER", "ACCOUNTANT"})
+
+    assert "DOTNET-DEVELOPER" in expanded
+    assert "BANKING" in expanded
+    assert "DATABASE" not in expanded
+    # Nhãn lạ được giữ nguyên.
+    assert expand_to_groups({"X"}) == {"X"}
 
 
 @pytest.mark.parametrize(
@@ -65,8 +100,8 @@ def test_there_are_twenty_four_labels_with_vietnamese_names():
     [
         ("INFORMATION-TECHNOLOGY", "INFORMATION-TECHNOLOGY"),
         ("information technology", "INFORMATION-TECHNOLOGY"),
-        ("  business_development ", "BUSINESS-DEVELOPMENT"),
-        ("hr", "HR"),
+        ("  building_and construction ", "BUILDING-AND-CONSTRUCTION"),
+        ("Human Resources", "HUMAN-RESOURCES"),
         ("Astronaut", None),
         ("", None),
         (None, None),
@@ -127,92 +162,169 @@ def test_count_words():
     assert count_words("một hai ba") == 3
 
 
-# ---- Dữ liệu Kaggle ----
+# ---- Dữ liệu ResumeAtlas ----
 
-def test_read_kaggle_rows(tmp_path):
-    path = tmp_path / "Resume.csv"
-    write_kaggle_file(path, [
-        {"ID": "1", "Resume_str": "text," * 5, "Category": "HR"},
+def test_read_resume_atlas_rows(tmp_path):
+    path = tmp_path / "resume_atlas.csv"
+    write_atlas_file(path, [
+        {"Category": "Human Resources", "Text": "text," * 5},
     ])
 
-    rows = dataset.read_kaggle_rows(path)
+    rows = dataset.read_resume_atlas_rows(path)
 
-    assert rows[0]["Category"] == "HR"
-    assert rows[0]["Resume_str"] == "text," * 5
+    assert rows[0]["Category"] == "Human Resources"
+    assert rows[0]["Text"] == "text," * 5
 
 
-def test_read_kaggle_rows_rejects_wrong_columns(tmp_path):
-    path = tmp_path / "Resume.csv"
+def test_read_resume_atlas_rows_rejects_wrong_columns(tmp_path):
+    path = tmp_path / "resume_atlas.csv"
     path.write_text("name,job\nA,B\n", encoding="utf-8")
 
     with pytest.raises(ValueError):
-        dataset.read_kaggle_rows(path)
+        dataset.read_resume_atlas_rows(path)
 
 
-def test_read_kaggle_rows_accepts_very_long_field(tmp_path):
-    path = tmp_path / "Resume.csv"
+def test_read_resume_atlas_rows_accepts_very_long_field(tmp_path):
+    path = tmp_path / "resume_atlas.csv"
     long_text = "x" * 300_000
-    write_kaggle_file(path, [
-        {"ID": "1", "Resume_str": long_text, "Category": "HR"},
-    ])
+    write_atlas_file(path, [{"Category": "Sales", "Text": long_text}])
 
-    rows = dataset.read_kaggle_rows(path)
+    rows = dataset.read_resume_atlas_rows(path)
 
-    assert len(rows[0]["Resume_str"]) == 300_000
+    assert len(rows[0]["Text"]) == 300_000
 
 
-def test_clean_kaggle_rows_drops_bad_rows():
+def test_clean_resume_atlas_rows_drops_bad_rows():
     rows = [
-        {"ID": "1", "Resume_str": fake_resume("hr"), "Category": "HR"},
-        {"ID": "2", "Resume_str": fake_resume("hr"), "Category": "HR"},
-        {"ID": "3", "Resume_str": "too short", "Category": "HR"},
-        {"ID": "4", "Resume_str": fake_resume("x"), "Category": "Astronaut"},
-        {"ID": "5", "Resume_str": fake_resume("chef"), "Category": "chef"},
+        {"Category": "Human Resources", "Text": fake_resume("hr")},
+        {"Category": "Human Resources", "Text": fake_resume("hr")},
+        {"Category": "Human Resources", "Text": "too short"},
+        {"Category": "Astronaut", "Text": fake_resume("x")},
+        {"Category": "food and beverages", "Text": fake_resume("chef")},
     ]
 
-    records, stats = dataset.clean_kaggle_rows(rows)
+    records, stats = dataset.clean_resume_atlas_rows(rows)
 
-    assert [record["id"] for record in records] == ["1", "5"]
-    assert records[1]["label"] == "CHEF"
+    assert [record["id"] for record in records] == ["atlas-00001", "atlas-00005"]
+    assert records[1]["label"] == "FOOD-AND-BEVERAGES"
     assert stats == {
         "total": 5,
         "unknown_label": 1,
         "too_short": 1,
         "duplicate": 1,
+        "near_duplicate": 0,
+        "conflicting_label": 0,
         "kept": 2,
     }
 
 
-def test_clean_kaggle_rows_duplicate_ignores_case():
+def test_clean_resume_atlas_rows_duplicate_ignores_case():
     rows = [
-        {"ID": "1", "Resume_str": fake_resume("Sales"), "Category": "SALES"},
-        {"ID": "2", "Resume_str": fake_resume("SALES"), "Category": "SALES"},
+        {"Category": "Sales", "Text": fake_resume("Sales")},
+        {"Category": "Sales", "Text": fake_resume("SALES")},
     ]
 
-    records, stats = dataset.clean_kaggle_rows(rows)
+    records, stats = dataset.clean_resume_atlas_rows(rows)
 
     assert len(records) == 1
     assert stats["duplicate"] == 1
 
 
-def test_clean_kaggle_rows_creates_id_when_missing():
-    rows = [{"ID": "", "Resume_str": fake_resume("hr"), "Category": "HR"}]
+def test_clean_resume_atlas_rows_drops_cv_with_conflicting_labels():
+    same_text = fake_resume("same")
+    rows = [
+        {"Category": "Sales", "Text": same_text},
+        {"Category": "Finance", "Text": same_text},
+        {"Category": "Banking", "Text": fake_resume("other")},
+    ]
 
-    records, _ = dataset.clean_kaggle_rows(rows)
+    records, stats = dataset.clean_resume_atlas_rows(rows)
 
-    assert records[0]["id"] == "row-1"
+    assert [record["label"] for record in records] == ["BANKING"]
+    assert stats["conflicting_label"] == 2
+
+
+def test_clean_resume_atlas_rows_drops_near_duplicates():
+    start = fake_resume("cv", words=dataset.NEAR_DUPLICATE_WORDS)
+    rows = [
+        {"Category": "Sales", "Text": start + " cuoi mot" * 10},
+        {"Category": "Sales", "Text": start + " cuoi hai" * 10},
+        {"Category": "Finance", "Text": fake_resume("khac")},
+    ]
+
+    records, stats = dataset.clean_resume_atlas_rows(rows)
+
+    assert [record["label"] for record in records] == ["SALES", "FINANCE"]
+    assert stats["near_duplicate"] == 1
+
+
+# ---- Tải dữ liệu ----
+
+def test_download_file_writes_destination_and_cleans_temp(tmp_path):
+    from ml import download_resume_atlas
+
+    source = tmp_path / "source.csv"
+    source.write_text("Category,Text\nSales,abc\n", encoding="utf-8")
+    destination = tmp_path / "raw" / "resume_atlas.csv"
+
+    size = download_resume_atlas.download_file(source.as_uri(), destination)
+
+    assert size == source.stat().st_size
+    assert destination.read_text(encoding="utf-8") == source.read_text(
+        encoding="utf-8"
+    )
+    assert not list(destination.parent.glob("*.part"))
+
+
+def test_download_script_skips_existing_file(tmp_path, monkeypatch, capsys):
+    from ml import download_resume_atlas
+
+    destination = tmp_path / "resume_atlas.csv"
+    destination.write_text("keep", encoding="utf-8")
+    monkeypatch.setattr(dataset, "RESUME_ATLAS_FILE", destination)
+
+    assert download_resume_atlas.main([]) == 0
+    assert destination.read_text(encoding="utf-8") == "keep"
+    assert "bỏ qua" in capsys.readouterr().out
+
+
+def test_download_script_rejects_wrong_file(tmp_path, monkeypatch):
+    from ml import download_resume_atlas
+
+    source = tmp_path / "source.csv"
+    source.write_text("name,job\nA,B\n", encoding="utf-8")
+    destination = tmp_path / "raw" / "resume_atlas.csv"
+    monkeypatch.setattr(dataset, "RESUME_ATLAS_URL", source.as_uri())
+    monkeypatch.setattr(dataset, "RESUME_ATLAS_FILE", destination)
+
+    assert download_resume_atlas.main(["--force"]) == 1
+    assert not destination.exists()
+
+
+def test_download_script_reports_network_error(tmp_path, monkeypatch, capsys):
+    from ml import download_resume_atlas
+
+    monkeypatch.setattr(
+        dataset,
+        "RESUME_ATLAS_URL",
+        (tmp_path / "missing.csv").as_uri(),
+    )
+    monkeypatch.setattr(dataset, "RESUME_ATLAS_FILE", tmp_path / "x.csv")
+
+    assert download_resume_atlas.main([]) == 1
+    assert "Không tải được" in capsys.readouterr().out
 
 
 # ---- Chia tập ----
 
 def test_split_keeps_label_ratio_and_does_not_overlap():
-    records = make_records(["HR", "CHEF", "SALES"], per_label=10)
+    records = make_records(["HUMAN-RESOURCES", "FOOD-AND-BEVERAGES", "SALES"], per_label=10)
 
     train, test = dataset.split_records(records, test_size=0.2, seed=1)
 
     assert len(train) == 24
     assert len(test) == 6
-    assert dataset.count_by_label(test) == {"CHEF": 2, "HR": 2, "SALES": 2}
+    assert dataset.count_by_label(test) == {"FOOD-AND-BEVERAGES": 2, "HUMAN-RESOURCES": 2, "SALES": 2}
 
     train_ids = {record["id"] for record in train}
     test_ids = {record["id"] for record in test}
@@ -220,7 +332,7 @@ def test_split_keeps_label_ratio_and_does_not_overlap():
 
 
 def test_split_is_repeatable_with_same_seed():
-    records = make_records(["HR", "CHEF"], per_label=10)
+    records = make_records(["HUMAN-RESOURCES", "FOOD-AND-BEVERAGES"], per_label=10)
 
     first = dataset.split_records(records, seed=7)
     second = dataset.split_records(records, seed=7)
@@ -229,17 +341,17 @@ def test_split_is_repeatable_with_same_seed():
 
 
 def test_split_rejects_label_with_single_record():
-    records = make_records(["HR"], per_label=5) + make_records(
-        ["CHEF"],
+    records = make_records(["HUMAN-RESOURCES"], per_label=5) + make_records(
+        ["FOOD-AND-BEVERAGES"],
         per_label=1,
     )
 
-    with pytest.raises(ValueError, match="CHEF"):
+    with pytest.raises(ValueError, match="FOOD-AND-BEVERAGES"):
         dataset.split_records(records)
 
 
 def test_write_and_read_records(tmp_path):
-    records = make_records(["HR"], per_label=2)
+    records = make_records(["HUMAN-RESOURCES"], per_label=2)
     records[0]["text"] = 'Có dấu, "ngoặc kép"\nvà xuống dòng'
     path = tmp_path / "nested" / "train.csv"
 
@@ -249,13 +361,13 @@ def test_write_and_read_records(tmp_path):
 
 
 def test_missing_labels():
-    records = make_records(["HR", "CHEF"], per_label=1)
+    records = make_records(["HUMAN-RESOURCES", "FOOD-AND-BEVERAGES"], per_label=1)
 
     missing = dataset.missing_labels(records)
 
-    assert "HR" not in missing
+    assert "HUMAN-RESOURCES" not in missing
     assert "SALES" in missing
-    assert len(missing) == 22
+    assert len(missing) == 41
 
 
 # ---- CV tiếng Việt ----
@@ -297,11 +409,11 @@ def test_build_vi_records_reports_problems(tmp_path):
     (cv_dir / "cv.docx").write_bytes(b"fake")
     labels_file = tmp_path / "labels.csv"
     write_labels(labels_file, [
-        "short.txt,HR",
-        "missing.pdf,HR",
-        "cv.docx,HR",
+        "short.txt,HUMAN-RESOURCES",
+        "missing.pdf,HUMAN-RESOURCES",
+        "cv.docx,HUMAN-RESOURCES",
         "x.pdf,Astronaut",
-        ",HR",
+        ",HUMAN-RESOURCES",
     ])
 
     records, problems = dataset.build_vi_records(cv_dir, labels_file)
@@ -325,7 +437,11 @@ def test_read_vi_labels_rejects_wrong_columns(tmp_path):
 # ---- Script chuẩn bị dữ liệu ----
 
 def point_dataset_to(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr(dataset, "KAGGLE_FILE", tmp_path / "raw" / "Resume.csv")
+    monkeypatch.setattr(
+        dataset,
+        "RESUME_ATLAS_FILE",
+        tmp_path / "raw" / "resume_atlas.csv",
+    )
     monkeypatch.setattr(dataset, "TRAIN_FILE", tmp_path / "processed" / "train.csv")
     monkeypatch.setattr(dataset, "TEST_FILE", tmp_path / "processed" / "test.csv")
     monkeypatch.setattr(
@@ -346,13 +462,13 @@ def point_dataset_to(tmp_path, monkeypatch) -> None:
     )
 
 
-def test_prepare_script_without_kaggle_file(tmp_path, monkeypatch, capsys):
+def test_prepare_script_without_data_file(tmp_path, monkeypatch, capsys):
     from ml import prepare_data
 
     point_dataset_to(tmp_path, monkeypatch)
 
     assert prepare_data.main() == 1
-    assert "Resume.csv" in capsys.readouterr().out
+    assert "resume_atlas.csv" in capsys.readouterr().out
 
 
 def test_prepare_script_writes_all_outputs(tmp_path, monkeypatch):
@@ -361,14 +477,13 @@ def test_prepare_script_writes_all_outputs(tmp_path, monkeypatch):
     from ml import prepare_data
 
     point_dataset_to(tmp_path, monkeypatch)
-    dataset.KAGGLE_FILE.parent.mkdir(parents=True)
-    write_kaggle_file(dataset.KAGGLE_FILE, [
-        {
-            "ID": record["id"],
-            "Resume_str": record["text"],
-            "Category": record["label"],
-        }
-        for record in make_records(["HR", "CHEF"], per_label=5)
+    dataset.RESUME_ATLAS_FILE.parent.mkdir(parents=True)
+    write_atlas_file(dataset.RESUME_ATLAS_FILE, [
+        {"Category": record["label"], "Text": record["text"]}
+        for record in make_records(
+            ["HUMAN-RESOURCES", "FOOD-AND-BEVERAGES"],
+            per_label=5,
+        )
     ])
 
     assert prepare_data.main() == 0
@@ -378,6 +493,49 @@ def test_prepare_script_writes_all_outputs(tmp_path, monkeypatch):
 
     summary = json.loads(dataset.SUMMARY_FILE.read_text(encoding="utf-8"))
     assert summary["cleaning"]["kept"] == 10
-    assert summary["test"]["by_label"] == {"CHEF": 1, "HR": 1}
+    assert summary["test"]["by_label"] == {"FOOD-AND-BEVERAGES": 1, "HUMAN-RESOURCES": 1}
     assert summary["vietnamese_test"]["count"] == 0
     assert not dataset.VI_TEST_FILE.exists()
+
+
+# ---- Đổi nhãn CV tiếng Việt ----
+
+@pytest.mark.parametrize(
+    ("old", "new", "manual"),
+    [
+        ("HR", "HUMAN-RESOURCES", False),
+        ("teacher", "EDUCATION", False),
+        ("FITNESS", "HEALTH-AND-FITNESS", False),
+        ("ACCOUNTANT", "ACCOUNTANT", False),
+        ("information technology", "INFORMATION-TECHNOLOGY", False),
+        ("ENGINEERING", "ENGINEERING", True),
+        ("BUSINESS-DEVELOPMENT", "BUSINESS-DEVELOPMENT", True),
+    ],
+)
+def test_convert_label(old, new, manual):
+    from ml import convert_vi_labels
+
+    assert convert_vi_labels.convert_label(old) == (new, manual)
+
+
+def test_convert_file_backs_up_and_reports_manual_rows(tmp_path):
+    from ml import convert_vi_labels
+
+    path = tmp_path / "labels.csv"
+    write_labels(path, ["a.pdf,HR", "b.pdf,ENGINEERING", "c.pdf,SALES"])
+
+    changed, manual = convert_vi_labels.convert_file(path)
+
+    assert changed == 1
+    assert manual == [("b.pdf", "ENGINEERING")]
+    assert "a.pdf,HUMAN-RESOURCES" in path.read_text(encoding="utf-8")
+    assert "b.pdf,ENGINEERING" in path.read_text(encoding="utf-8")
+    legacy = (tmp_path / "labels.legacy.csv").read_text(encoding="utf-8")
+    assert "a.pdf,HR" in legacy
+
+    # Chạy lần hai không ghi đè bản sao lưu gốc.
+    convert_vi_labels.convert_file(path)
+
+    assert "a.pdf,HR" in (tmp_path / "labels.legacy.csv").read_text(
+        encoding="utf-8"
+    )

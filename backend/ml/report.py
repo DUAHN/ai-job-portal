@@ -10,32 +10,51 @@ from app.industry_labels import label_display_name
 from ml.training import C_VALUES, Evaluation, TrainedModel
 
 
-# Viết tắt ba đến bốn ký tự để ma trận nhầm lẫn 24 cột vẫn đọc được.
+# Viết tắt ngắn để ma trận nhầm lẫn 43 cột vẫn đọc được.
 LABEL_ABBREVIATIONS: dict[str, str] = {
     "ACCOUNTANT": "ACC",
     "ADVOCATE": "ADV",
     "AGRICULTURE": "AGR",
     "APPAREL": "APP",
+    "ARCHITECTURE": "ARC",
     "ARTS": "ART",
     "AUTOMOBILE": "AUT",
     "AVIATION": "AVI",
     "BANKING": "BNK",
+    "BLOCKCHAIN": "BLK",
     "BPO": "BPO",
-    "BUSINESS-DEVELOPMENT": "BD",
-    "CHEF": "CHF",
-    "CONSTRUCTION": "CON",
+    "BUILDING-AND-CONSTRUCTION": "BLD",
+    "BUSINESS-ANALYST": "BA",
+    "CIVIL-ENGINEER": "CIV",
     "CONSULTANT": "CSL",
-    "DESIGNER": "DES",
+    "DATA-SCIENCE": "DS",
+    "DATABASE": "DB",
+    "DESIGNING": "DSG",
+    "DEVOPS": "DVO",
     "DIGITAL-MEDIA": "DM",
-    "ENGINEERING": "ENG",
+    "DOTNET-DEVELOPER": "NET",
+    "EDUCATION": "EDU",
+    "ELECTRICAL-ENGINEERING": "ELE",
+    "ETL-DEVELOPER": "ETL",
     "FINANCE": "FIN",
-    "FITNESS": "FIT",
-    "HEALTHCARE": "HC",
-    "HR": "HR",
+    "FOOD-AND-BEVERAGES": "FNB",
+    "HEALTH-AND-FITNESS": "HF",
+    "HUMAN-RESOURCES": "HR",
     "INFORMATION-TECHNOLOGY": "IT",
+    "JAVA-DEVELOPER": "JAV",
+    "MANAGEMENT": "MGT",
+    "MECHANICAL-ENGINEER": "MEC",
+    "NETWORK-SECURITY-ENGINEER": "SEC",
+    "OPERATIONS-MANAGER": "OPS",
+    "PMO": "PMO",
     "PUBLIC-RELATIONS": "PR",
+    "PYTHON-DEVELOPER": "PY",
+    "REACT-DEVELOPER": "RCT",
     "SALES": "SAL",
-    "TEACHER": "TEA",
+    "SAP-DEVELOPER": "SAP",
+    "SQL-DEVELOPER": "SQL",
+    "TESTING": "TST",
+    "WEB-DESIGNING": "WEB",
 }
 
 
@@ -60,9 +79,10 @@ def comparison_table(
 ) -> list[str]:
     lines = [
         "| Cấu hình | C | Macro F1 (CV 5 phần) | Accuracy | Macro P | "
-        "Macro R | Macro F1 | Top-2 | Accuracy CV Việt | Top-2 CV Việt | "
+        "Macro R | Macro F1 | Top-2 | Nhóm cha đúng | Top-2 nhóm cha đúng | "
+        "Accuracy CV Việt | Top-2 CV Việt | Top-2 nhóm cha CV Việt | "
         "Thời gian huấn luyện |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
 
     for model in models:
@@ -80,8 +100,11 @@ def comparison_table(
             f"| {score(test.macro_recall)} "
             f"| {score(test.macro_f1)} "
             f"| {percent(test.top2_accuracy)} "
+            f"| {percent(test.group_accuracy)} "
+            f"| {percent(test.group_top2_accuracy)} "
             f"| {percent(vi.accuracy) if vi else '–'} "
             f"| {percent(vi.top2_accuracy) if vi else '–'} "
+            f"| {percent(vi.group_top2_accuracy) if vi else '–'} "
             f"| {model.fit_seconds:.0f} giây |"
         )
 
@@ -170,13 +193,15 @@ def dataset_table(summary: dict) -> list[str]:
     return [
         "| Mục | Số lượng |",
         "|---|---:|",
-        f"| Tổng số dòng trong Resume.csv | {cleaning.get('total', 0)} |",
+        f"| Tổng số dòng trong resume_atlas.csv | {cleaning.get('total', 0)} |",
         f"| Loại vì nhãn lạ | {cleaning.get('unknown_label', 0)} |",
         f"| Loại vì quá ngắn (dưới {summary.get('min_words', 30)} từ) "
         f"| {cleaning.get('too_short', 0)} |",
         f"| Loại vì trùng nội dung | {cleaning.get('duplicate', 0)} |",
+        f"| Loại vì gần trùng (cùng phần đầu) | {cleaning.get('near_duplicate', 0)} |",
+        f"| Loại vì bị gán nhiều nhãn khác nhau | {cleaning.get('conflicting_label', 0)} |",
         f"| Tập huấn luyện | {summary.get('train', {}).get('count', 0)} |",
-        f"| Tập kiểm thử Kaggle | {summary.get('test', {}).get('count', 0)} |",
+        f"| Tập kiểm thử ResumeAtlas | {summary.get('test', {}).get('count', 0)} |",
         f"| Tập kiểm thử CV tiếng Việt | {vi.get('count', 0)} |",
     ]
 
@@ -214,9 +239,11 @@ def write_markdown_report(
         "",
         "## 2. So sánh các cấu hình",
         "",
-        "Accuracy, Macro P/R/F1 và Top-2 đo trên tập kiểm thử Kaggle. Top-2 "
-        "là tỉ lệ CV có nhãn đúng nằm trong hai ngành mô hình cho điểm cao "
-        "nhất, đây cũng là cách hệ thống lọc tin tuyển dụng.",
+        "Accuracy, Macro P/R/F1 và Top-2 đo trên tập kiểm thử ResumeAtlas. "
+        "Top-2 là tỉ lệ CV có nhãn đúng nằm trong hai ngành mô hình cho "
+        "điểm cao nhất. Vì nhiều nhãn rất gần nhau (Java, .NET, SQL...), "
+        "các cột nhóm cha đo theo nhóm của nhãn (xem `app/industry_labels.py`): "
+        "Top-2 nhóm cha là điều kiện thực sự của bộ lọc tin tuyển dụng.",
         "",
         *comparison_table(models, test_results, vi_results, deployed_name),
         "",
@@ -235,11 +262,11 @@ def write_markdown_report(
             "",
             "File mô hình: `backend/models/industry_classifier.joblib`.",
             "",
-            "## 4. Chỉ số từng ngành trên tập kiểm thử Kaggle",
+            "## 4. Chỉ số từng ngành trên tập kiểm thử ResumeAtlas",
             "",
             *per_label_table(test),
             "",
-            "## 5. Ma trận nhầm lẫn trên tập kiểm thử Kaggle",
+            "## 5. Ma trận nhầm lẫn trên tập kiểm thử ResumeAtlas",
             "",
             "Hàng là ngành thật, cột là ngành mô hình dự đoán. Bản đầy đủ tên "
             "ngành ở file `docs/industry-classification-confusion.csv`.",
@@ -257,7 +284,7 @@ def write_markdown_report(
             "được cho bao nhiêu CV và đúng tới đâu. Hệ thống dựa vào bảng này "
             "để quyết định khi nào lọc tin tuyển dụng theo ngành.",
             "",
-            "### Tập kiểm thử Kaggle",
+            "### Tập kiểm thử ResumeAtlas",
             "",
             *confidence_section(test),
             "",
@@ -276,6 +303,8 @@ def write_markdown_report(
                 f"- Số CV: {vi.count}",
                 f"- Accuracy: {percent(vi.accuracy)}",
                 f"- Top-2 accuracy: {percent(vi.top2_accuracy)}",
+                f"- Nhóm cha đúng: {percent(vi.group_accuracy)}",
+                f"- Top-2 nhóm cha đúng: {percent(vi.group_top2_accuracy)}",
                 f"- Macro F1: {score(vi.macro_f1)}",
                 "",
                 "Tập này nhỏ nên chỉ số dao động mạnh, chỉ dùng để đánh giá "

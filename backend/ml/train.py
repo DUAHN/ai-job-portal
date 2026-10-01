@@ -10,7 +10,7 @@ Kết quả:
   docs/industry-classification-results.md     bảng kết quả cho báo cáo
   docs/industry-classification-confusion.csv  ma trận nhầm lẫn
 
-Lần chạy đầu phải sinh vector cho khoảng 2500 CV nên mất vài phút. Vector
+Lần chạy đầu phải sinh vector cho khoảng 11 nghìn CV nên mất vài phút. Vector
 được lưu lại trong data/, các lần chạy sau dùng lại nên nhanh hơn nhiều.
 """
 

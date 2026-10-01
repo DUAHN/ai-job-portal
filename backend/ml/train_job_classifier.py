@@ -45,7 +45,7 @@ import numpy as np
 import sklearn
 
 from app import config, industry_classifier, industry_features
-from app.industry_labels import label_display_name
+from app.industry_labels import expand_to_groups, label_display_name
 from app.industry_text import clean_classifier_text, count_words
 from app.job_domains import (
     DOMAIN_LABELS,
@@ -207,7 +207,10 @@ def filter_metrics(
 def old_label_sets(pipeline, vectors) -> list[set[str]]:
     classes = [str(label) for label in pipeline.classes_]
 
-    return [set(pair) for pair in top_two(pipeline.predict_proba(vectors), classes)]
+    return [
+        expand_to_groups(set(pair))
+        for pair in top_two(pipeline.predict_proba(vectors), classes)
+    ]
 
 
 # Cách lọc mới: các ngành CV thuộc hai nhóm nghề cao nhất.

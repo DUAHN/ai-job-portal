@@ -278,7 +278,7 @@ Cách làm và giới hạn của phương pháp hiện tại xem `docs/cv-extra
 
 ## 7b. Phân loại nhóm ngành của CV
 
-Mô hình tự huấn luyện đoán CV thuộc ngành nào trong 24 ngành và lưu vào bảng
+Mô hình tự huấn luyện đoán CV thuộc ngành nào trong 43 ngành (gom thành các nhóm cha) và lưu vào bảng
 `cv_classifications`. Mỗi CV giữ đúng một bản ghi, cột `cv_id` là duy nhất.
 
 | Cột | Nội dung |

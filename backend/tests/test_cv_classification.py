@@ -47,15 +47,15 @@ def fake_classifier(tmp_path, monkeypatch):
 # ---- Module dự đoán ----
 
 def test_classify_text_returns_label_confidence_and_top_labels(fake_classifier):
-    result = industry_classifier.classify_text(fake_cv_text("CHEF", seed=99))
+    result = industry_classifier.classify_text(fake_cv_text("FOOD-AND-BEVERAGES", seed=99))
 
-    assert result["label"] == "CHEF"
+    assert result["label"] == "FOOD-AND-BEVERAGES"
     assert 0.0 < result["confidence"] <= 1.0
     assert result["model_name"] == "embedding-logreg-v1"
 
     top = result["top_labels"]
     assert len(top) == 3
-    assert top[0] == {"label": "CHEF", "confidence": result["confidence"]}
+    assert top[0] == {"label": "FOOD-AND-BEVERAGES", "confidence": result["confidence"]}
     assert [item["confidence"] for item in top] == sorted(
         (item["confidence"] for item in top),
         reverse=True,
@@ -81,7 +81,7 @@ def test_classifier_is_disabled_by_setting(fake_classifier, monkeypatch):
     industry_classifier.reset_classifier_cache()
 
     assert not industry_classifier.is_available()
-    assert industry_classifier.classify_text(fake_cv_text("CHEF")) is None
+    assert industry_classifier.classify_text(fake_cv_text("FOOD-AND-BEVERAGES")) is None
 
 
 def test_missing_model_file(tmp_path, monkeypatch):
@@ -132,7 +132,7 @@ def test_model_needs_embedding_model(fake_classifier, monkeypatch):
 def test_embedding_failure_returns_none(fake_classifier, monkeypatch):
     monkeypatch.setattr(embedding, "encode_texts", lambda texts: [])
 
-    assert industry_classifier.classify_text(fake_cv_text("CHEF")) is None
+    assert industry_classifier.classify_text(fake_cv_text("FOOD-AND-BEVERAGES")) is None
 
 
 # ---- API ----
@@ -194,11 +194,11 @@ def test_new_upload_replaces_classification(
 ):
     headers = create_candidate(client, "ungvien@example.com")
     upload_cv(client, headers)
-    upload_cv(client, headers, text=fake_cv_text("CHEF", seed=7))
+    upload_cv(client, headers, text=fake_cv_text("FOOD-AND-BEVERAGES", seed=7))
 
     response = client.get("/candidate/cv/classification", headers=headers)
 
-    assert response.json()["label"] == "CHEF"
+    assert response.json()["label"] == "FOOD-AND-BEVERAGES"
     assert count_classifications(session_factory) == 1
 
 
@@ -321,7 +321,7 @@ def test_classification_requires_candidate(client):
 def test_candidate_only_sees_own_classification(client, fake_classifier):
     first = create_candidate(client, "a@example.com")
     second = create_candidate(client, "b@example.com")
-    upload_cv(client, first, text=fake_cv_text("CHEF", seed=3))
+    upload_cv(client, first, text=fake_cv_text("FOOD-AND-BEVERAGES", seed=3))
     upload_cv(client, second, text=fake_cv_text("ACCOUNTANT", seed=4))
 
     first_label = client.get(
@@ -333,5 +333,5 @@ def test_candidate_only_sees_own_classification(client, fake_classifier):
         headers=second,
     ).json()["label"]
 
-    assert first_label == "CHEF"
+    assert first_label == "FOOD-AND-BEVERAGES"
     assert second_label == "ACCOUNTANT"

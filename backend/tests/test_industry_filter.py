@@ -81,7 +81,7 @@ def employer(client):
 
 def test_without_model_all_jobs_are_recommended(client, employer):
     create_job_of(client, employer, IT, 1)
-    create_job_of(client, employer, "CHEF", 2)
+    create_job_of(client, employer, "FOOD-AND-BEVERAGES", 2)
     headers = create_candidate(client, "uv@example.com")
     upload_cv(client, headers)
 
@@ -101,7 +101,7 @@ def test_low_confidence_does_not_filter(
 ):
     monkeypatch.setattr(config, "INDUSTRY_FILTER_MIN_CONFIDENCE", 0.999)
     create_job_of(client, employer, IT, 1)
-    create_job_of(client, employer, "CHEF", 2)
+    create_job_of(client, employer, "FOOD-AND-BEVERAGES", 2)
     headers = create_candidate(client, "uv@example.com")
     upload_cv(client, headers)
 
@@ -120,7 +120,7 @@ def test_too_few_jobs_after_filter_does_not_filter(
 ):
     monkeypatch.setattr(config, "INDUSTRY_FILTER_MIN_JOBS", 3)
     create_job_of(client, employer, IT, 1)
-    create_job_of(client, employer, "CHEF", 2)
+    create_job_of(client, employer, "FOOD-AND-BEVERAGES", 2)
     create_job_of(client, employer, "ACCOUNTANT", 3)
     headers = create_candidate(client, "uv@example.com")
     upload_cv(client, headers)
@@ -144,7 +144,7 @@ def test_only_matching_industry_is_scored_and_recommended(
         create_job_of(client, employer, IT, 1),
         create_job_of(client, employer, IT, 2),
     }
-    create_job_of(client, employer, "CHEF", 3)
+    create_job_of(client, employer, "FOOD-AND-BEVERAGES", 3)
     create_job_of(client, employer, "ACCOUNTANT", 4)
     headers = create_candidate(client, "uv@example.com")
     upload_cv(client, headers)
@@ -174,7 +174,7 @@ def test_job_with_too_little_text_is_kept(client, employer, fake_classifier):
         description="Mo ta ngan",
         requirements="Yeu cau",
     )
-    create_job_of(client, employer, "CHEF", 2)
+    create_job_of(client, employer, "FOOD-AND-BEVERAGES", 2)
     headers = create_candidate(client, "uv@example.com")
     upload_cv(client, headers)
 
@@ -187,7 +187,7 @@ def test_job_with_too_little_text_is_kept(client, employer, fake_classifier):
 
 def test_refresh_keeps_filter(client, employer, fake_classifier):
     it_job = create_job_of(client, employer, IT, 1)
-    create_job_of(client, employer, "CHEF", 2)
+    create_job_of(client, employer, "FOOD-AND-BEVERAGES", 2)
     headers = create_candidate(client, "uv@example.com")
     upload_cv(client, headers)
 
@@ -204,7 +204,7 @@ def test_viewed_other_industry_job_stays_out_of_recommendations(
     fake_classifier,
 ):
     it_job = create_job_of(client, employer, IT, 1)
-    chef_job = create_job_of(client, employer, "CHEF", 2)
+    chef_job = create_job_of(client, employer, "FOOD-AND-BEVERAGES", 2)
     headers = create_candidate(client, "uv@example.com")
     upload_cv(client, headers)
 
@@ -224,10 +224,10 @@ def test_new_cv_of_other_industry_changes_recommendations(
     fake_classifier,
 ):
     create_job_of(client, employer, IT, 1)
-    chef_job = create_job_of(client, employer, "CHEF", 2)
+    chef_job = create_job_of(client, employer, "FOOD-AND-BEVERAGES", 2)
     headers = create_candidate(client, "uv@example.com")
     upload_cv(client, headers)
-    upload_cv(client, headers, label="CHEF")
+    upload_cv(client, headers, label="FOOD-AND-BEVERAGES")
 
     body = read_recommendations(client, headers)
 
@@ -243,7 +243,7 @@ def test_job_classifications_are_reused(
     monkeypatch,
 ):
     create_job_of(client, employer, IT, 1)
-    create_job_of(client, employer, "CHEF", 2)
+    create_job_of(client, employer, "FOOD-AND-BEVERAGES", 2)
     headers = create_candidate(client, "uv@example.com")
     upload_cv(client, headers)
 
@@ -268,7 +268,7 @@ def test_editing_job_reclassifies_it(
     fake_classifier,
 ):
     it_job = create_job_of(client, employer, IT, 1)
-    chef_job = create_job_of(client, employer, "CHEF", 2)
+    chef_job = create_job_of(client, employer, "FOOD-AND-BEVERAGES", 2)
     headers = create_candidate(client, "uv@example.com")
     upload_cv(client, headers)
 
@@ -334,7 +334,7 @@ def test_model_unavailable_does_not_filter(
     monkeypatch,
 ):
     create_job_of(client, employer, IT, 1)
-    create_job_of(client, employer, "CHEF", 2)
+    create_job_of(client, employer, "FOOD-AND-BEVERAGES", 2)
     headers = create_candidate(client, "uv@example.com")
     upload_cv(client, headers)
     assert count_rows(session_factory, CVClassification) == 1
@@ -364,7 +364,7 @@ def test_top_two_labels_overlap_is_enough(
     monkeypatch.setattr(config, "INDUSTRY_FILTER_TOP_LABELS", 2)
     kept_by_first = create_job_of(client, employer, IT, 1)
     kept_by_second = create_job_of(client, employer, "ACCOUNTANT", 2)
-    dropped = create_job_of(client, employer, "CHEF", 3)
+    dropped = create_job_of(client, employer, "FOOD-AND-BEVERAGES", 3)
     headers = create_candidate(client, "uv@example.com")
     cv_id = upload_cv(client, headers)
 
@@ -381,12 +381,12 @@ def test_top_two_labels_overlap_is_enough(
             select(CVClassification).where(CVClassification.cv_id == cv_id)
         )
         cv_class.confidence = 0.6
-        cv_class.top_labels = scores(IT, "HR", "CHEF")
+        cv_class.top_labels = scores(IT, "HR", "FOOD-AND-BEVERAGES")
 
         for job_id, top in [
             (kept_by_first, scores(IT, "SALES", "HR")),
             (kept_by_second, scores("ACCOUNTANT", "HR", IT)),
-            (dropped, scores("CHEF", "SALES", "HR")),
+            (dropped, scores("FOOD-AND-BEVERAGES", "SALES", "HR")),
         ]:
             job_class = database_session.scalar(
                 select(JobClassification).where(

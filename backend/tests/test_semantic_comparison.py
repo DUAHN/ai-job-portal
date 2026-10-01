@@ -20,8 +20,8 @@ IT = "INFORMATION-TECHNOLOGY"
 CATEGORIES = {
     "công_nghệ_thông_tin_kỹ_thuật_số": IT,
     "tài_chính_kế_toán_ngân_hàng_bảo_hiểm": "ACCOUNTANT",
-    "du_lịch_nhà_hàng_khách_sạn": "CHEF",
-    "logistics_vận_tải_chuỗi_cung_ứng": "CHEF",
+    "du_lịch_nhà_hàng_khách_sạn": "FOOD-AND-BEVERAGES",
+    "logistics_vận_tải_chuỗi_cung_ứng": "FOOD-AND-BEVERAGES",
 }
 
 
@@ -47,7 +47,7 @@ def write_vietjobs(path, per_category=20):
 def write_cvs(path, per_label=4, prefix="en"):
     records = [
         {"id": f"{prefix}-{label}-{index}", "label": label, "text": fake_cv_text(label, words=48, seed=f"{prefix}{index}")}
-        for label in (IT, "ACCOUNTANT", "CHEF")
+        for label in (IT, "ACCOUNTANT", "FOOD-AND-BEVERAGES")
         for index in range(per_label)
     ]
     dataset.write_records(path, records)
@@ -106,7 +106,7 @@ def test_score_matrix_is_clipped_percentage():
 
 
 def test_summarize_skips_cv_without_relevant_job():
-    cvs = [{"label": "TEACHER"}, {"label": IT}]
+    cvs = [{"label": "EDUCATION"}, {"label": IT}]
     jobs = [{"label": "it"}, {"label": "finance"}]
     matrix = np.array([[50.0, 40.0], [70.0, 20.0]])
 

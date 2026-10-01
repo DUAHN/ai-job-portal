@@ -178,9 +178,9 @@ def write_dataset(tmp_path):
     labels.write_text(
         "file,label\n"
         "Nguyen Van A.txt,INFORMATION-TECHNOLOGY\n"
-        "cv-pdf.pdf,HR\n"
-        "cv-scan.pdf,HR\n"
-        "khong-co.pdf,HR\n",
+        "cv-pdf.pdf,HUMAN-RESOURCES\n"
+        "cv-scan.pdf,HUMAN-RESOURCES\n"
+        "khong-co.pdf,HUMAN-RESOURCES\n",
         encoding="utf-8",
     )
 
