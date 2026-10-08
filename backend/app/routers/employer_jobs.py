@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import industry_filter, job_embeddings
+from app import industry_filter, job_embeddings, job_skill_cache
 from app.database import get_db
 from app.dependencies import employer_required
 from app.models import EmployerProfile, Job, User
@@ -142,6 +142,7 @@ def update_employer_job(
     # Nội dung tin đổi thì nhóm ngành và vector đã lưu có thể không còn đúng.
     industry_filter.delete_job_classification(job.id, database_session)
     job_embeddings.delete_job_embedding(job.id, database_session)
+    job_skill_cache.delete_job_skills(job.id, database_session)
 
     database_session.commit()
     database_session.refresh(job)

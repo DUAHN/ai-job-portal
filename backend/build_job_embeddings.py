@@ -1,9 +1,9 @@
-"""Sinh sẵn vector cho mọi tin đang tuyển còn thiếu vector.
+"""Sinh sẵn vector và đọc sẵn kỹ năng cho mọi tin đang tuyển còn thiếu.
 
-Bình thường không cần chạy: vector của tin được sinh tự động lần đầu tin được
-đem ra chấm điểm. Script này dùng sau khi nạp nhiều tin một lúc (ví dụ bằng
-seed_jobs.py), để ứng viên đầu tiên tải CV lên không phải chờ hệ thống sinh
-vector cho cả loạt tin mới.
+Bình thường không cần chạy: vector và kỹ năng của tin được tạo tự động lần đầu
+tin được đem ra chấm điểm. Script này dùng sau khi nạp nhiều tin một lúc (ví dụ
+bằng seed_jobs.py), để ứng viên đầu tiên tải CV lên không phải chờ hệ thống xử
+lý cả loạt tin mới.
 
 Cách dùng, chạy từ thư mục backend:
 
@@ -17,7 +17,7 @@ import time
 
 from sqlalchemy import func, select
 
-from app import job_embeddings, match_service
+from app import job_embeddings, job_skill_cache, match_service
 from app.database import SessionLocal, create_database_tables
 from app.models import Job, JobEmbedding
 
@@ -43,6 +43,7 @@ def main(session_factory=SessionLocal) -> int:
             print("Sinh vector thất bại, chưa lưu gì.")
             return 1
 
+        job_skill_cache.get_skills_for_jobs(jobs, database_session)
         database_session.commit()
         seconds = time.perf_counter() - started
 

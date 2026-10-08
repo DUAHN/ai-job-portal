@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app import config, industry_filter, job_embeddings
+from app import config, industry_filter, job_embeddings, job_skill_cache
 from app.matching import build_source_text, match_cv_with_jobs
 from app.models import (
     CV,
@@ -202,6 +202,10 @@ def run_matches(
         [build_job_input(job) for job in jobs],
         semantic_values=semantic_values,
         model_name=job_embeddings.current_model_name(),
+        job_skill_lists=job_skill_cache.get_skills_for_jobs(
+            jobs,
+            database_session,
+        ),
     )
 
     return [

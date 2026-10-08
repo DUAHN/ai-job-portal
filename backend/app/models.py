@@ -307,6 +307,36 @@ class JobEmbedding(Base):
     )
 
 
+# Kỹ năng mà tin tuyển dụng yêu cầu, đọc một lần từ văn bản của tin rồi dùng
+# lại mỗi khi chấm điểm (app/job_skill_cache.py).
+class JobSkillSet(Base):
+    __tablename__ = "job_skill_sets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    # Mỗi tin giữ một danh sách mới nhất.
+    job_id: Mapped[int] = mapped_column(
+        ForeignKey("jobs.id"),
+        unique=True,
+        nullable=False,
+    )
+
+    skills: Mapped[list[str]] = mapped_column(
+        JSON,
+        default=list,
+        nullable=False,
+    )
+
+    # Phiên bản từ điển kỹ năng đã dùng. Từ điển đổi thì tính lại.
+    dictionary_version: Mapped[str] = mapped_column(String(64), nullable=False)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+
 # Kết quả đánh giá mức độ phù hợp giữa một CV và một công việc.
 class JobMatch(Base):
     __tablename__ = "job_matches"
