@@ -49,7 +49,7 @@ from pathlib import Path
 
 import numpy as np
 
-from app import config, embedding, industry_features, matching
+from app import config, embedding, industry_features, matching, score_weights
 from app.cv_extract import extract_from_text
 from app.industry_labels import label_display_name
 from app.job_domains import DOMAIN_LABELS, DOMAIN_NAMES
@@ -226,8 +226,16 @@ def skill_matrix(
 
 # Điểm tổng thang 0 đến 100, cùng công thức với app/matching.py: tin không nêu
 # kỹ năng nào thì lấy trọn điểm ngữ nghĩa.
-def overall_matrix(semantic: np.ndarray, skills: np.ndarray, has_skills: np.ndarray) -> np.ndarray:
-    combined = semantic * matching.SEMANTIC_WEIGHT + skills * 100 * matching.SKILL_WEIGHT
+def overall_matrix(
+    semantic: np.ndarray,
+    skills: np.ndarray,
+    has_skills: np.ndarray,
+    weights: tuple[float, float] | None = None,
+) -> np.ndarray:
+    # weights là (trọng số ngữ nghĩa, trọng số kỹ năng); không truyền thì dùng
+    # trọng số đang áp dụng (app/score_weights.py).
+    semantic_weight, skill_weight = weights or score_weights.get_weights()
+    combined = semantic * semantic_weight + skills * 100 * skill_weight
 
     return np.where(has_skills[None, :], combined, semantic)
 
@@ -545,7 +553,8 @@ def overall_section(data: dict[str, object]) -> list[str]:
         "",
         "### Điểm tổng (có tính kỹ năng)",
         "",
-        "Điểm tổng = 60% điểm ngữ nghĩa + 40% điểm kỹ năng, riêng tin không nêu kỹ năng "
+        f"Điểm tổng = {score_weights.get_weights()[0]:.0%} điểm ngữ nghĩa + "
+        f"{score_weights.get_weights()[1]:.0%} điểm kỹ năng, riêng tin không nêu kỹ năng "
         f"nào thì lấy trọn điểm ngữ nghĩa ({percent(data['jobs_without_skills'])} số tin). "
         "Đây là điểm giao diện dùng để gắn nhãn.",
         "",
@@ -635,7 +644,7 @@ def build_report(meta: dict[str, object], groups: dict[str, object]) -> str:
             "### Phân bố theo mức hiển thị",
             "",
             "Tỉ lệ cặp CV và tin rơi vào từng mức, tính trên điểm ngữ nghĩa (giao diện "
-            "dùng các mức này cho điểm tổng, gồm 60% điểm ngữ nghĩa). Nếu tin khác ngành "
+            f"dùng các mức này cho điểm tổng, gồm {score_weights.get_weights()[0]:.0%} điểm ngữ nghĩa). Nếu tin khác ngành "
             "cũng dồn lên mức cao thì nên nâng ngưỡng hiển thị.",
             "",
             *band_table(methods),

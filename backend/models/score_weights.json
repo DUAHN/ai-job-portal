@@ -1,0 +1,11 @@
+{
+  "format_version": 1,
+  "semantic_weight": 0.8,
+  "skill_weight": 0.2,
+  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2#chunks-80x8",
+  "learned": true,
+  "learned_semantic_weight": 0.8,
+  "check_auc": 0.6819,
+  "check_auc_default": 0.6311,
+  "created_at": "2026-10-08 11:55 UTC"
+}

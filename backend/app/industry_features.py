@@ -85,3 +85,15 @@ def get_embedding_model_name() -> str | None:
     name = embedding.get_model_name()
 
     return None if name == embedding.FALLBACK_MODEL_NAME else name
+
+
+# Tên mô hình embedding kèm cách chia đoạn, None nếu chỉ có cách dự phòng.
+# Vector (và điểm tính từ vector) do cấu hình khác nhau tạo ra không so được
+# với nhau, nên tên này dùng để kiểm tra vector và trọng số đã lưu còn dùng được.
+def get_chunked_model_name() -> str | None:
+    model_name = get_embedding_model_name()
+
+    if model_name is None:
+        return None
+
+    return f"{model_name}#chunks-{WORDS_PER_CHUNK}x{MAX_CHUNKS}"
