@@ -83,10 +83,11 @@ function CVClassificationCard({
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
               Mô hình chưa đủ chắc chắn (độ tin cậy dưới{' '}
               {formatPercent(classification.min_confidence)}) để kết luận ngành
-              của CV này, nên hệ thống không lọc tin theo ngành: danh sách gợi ý
-              gồm tin của mọi ngành, xếp theo điểm phù hợp. Nguyên nhân thường gặp
-              là CV ngắn, trộn nhiều lĩnh vực, hoặc thuộc ngành mô hình chưa được
-              học.
+              của CV này. Hệ thống lấy thêm các ngành gần nhất cho tới khi đủ độ
+              chắc chắn để ưu tiên tin theo nhóm ngành; nếu vẫn chưa đủ thì danh
+              sách gợi ý gồm tin của mọi ngành, xếp theo điểm phù hợp (xem dòng
+              giải thích phía trên danh sách gợi ý). Nguyên nhân thường gặp là CV
+              ngắn, trộn nhiều lĩnh vực, hoặc thuộc ngành mô hình chưa được học.
             </p>
           )}
 
