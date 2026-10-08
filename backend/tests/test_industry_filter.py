@@ -100,6 +100,8 @@ def test_low_confidence_does_not_filter(
     monkeypatch,
 ):
     monkeypatch.setattr(config, "INDUSTRY_FILTER_MIN_CONFIDENCE", 0.999)
+    # Tổng xác suất không thể vượt 1 nên không ngành nào đủ để lọc.
+    monkeypatch.setattr(config, "INDUSTRY_FILTER_CUMULATIVE_PROB", 1.5)
     create_job_of(client, employer, IT, 1)
     create_job_of(client, employer, "FOOD-AND-BEVERAGES", 2)
     headers = create_candidate(client, "uv@example.com")
@@ -110,6 +112,99 @@ def test_low_confidence_does_not_filter(
     assert body["total"] == 2
     assert body["industry_filter"]["reason"] == "low_confidence"
     assert body["industry_filter"]["labels"][0]["label"] == IT
+
+
+def set_cv_top_labels(session_factory, cv_id: int, confidence: float, top: list[tuple[str, float]]):
+    with session_factory() as database_session:
+        cv_class = database_session.scalar(
+            select(CVClassification).where(CVClassification.cv_id == cv_id)
+        )
+        cv_class.confidence = confidence
+        cv_class.top_labels = [
+            {"label": label, "confidence": value} for label, value in top
+        ]
+        database_session.commit()
+
+
+# CV độ tin cậy thấp: lấy các ngành đầu cho tới khi tổng xác suất đạt ngưỡng.
+def test_low_confidence_filters_by_cumulative_probability(
+    client,
+    session_factory,
+    employer,
+    fake_classifier,
+    monkeypatch,
+):
+    monkeypatch.setattr(config, "INDUSTRY_FILTER_CUMULATIVE_PROB", 0.8)
+    it_job = create_job_of(client, employer, IT, 1)
+    accountant_job = create_job_of(client, employer, "ACCOUNTANT", 2)
+    create_job_of(client, employer, "FOOD-AND-BEVERAGES", 3)
+    headers = create_candidate(client, "uv@example.com")
+    cv_id = upload_cv(client, headers)
+
+    # 0,45 + 0,35 = 0,8: hai ngành đầu đủ, ngành thứ ba không dùng.
+    set_cv_top_labels(
+        session_factory,
+        cv_id,
+        0.45,
+        [(IT, 0.45), ("ACCOUNTANT", 0.35), ("FOOD-AND-BEVERAGES", 0.2)],
+    )
+    body = client.post("/candidate/job-recommendations", headers=headers).json()
+
+    assert body["industry_filter"]["applied"] is True
+    assert body["industry_filter"]["reason"] == "applied"
+    assert [item["label"] for item in body["industry_filter"]["labels"]] == [
+        IT,
+        "ACCOUNTANT",
+    ]
+    assert {item["job_id"] for item in body["items"]} == {it_job, accountant_job}
+
+
+def test_cumulative_probability_not_reached_does_not_filter(
+    client,
+    session_factory,
+    employer,
+    fake_classifier,
+    monkeypatch,
+):
+    monkeypatch.setattr(config, "INDUSTRY_FILTER_CUMULATIVE_PROB", 0.8)
+    monkeypatch.setattr(config, "INDUSTRY_FILTER_MAX_LABELS", 2)
+    create_job_of(client, employer, IT, 1)
+    create_job_of(client, employer, "FOOD-AND-BEVERAGES", 2)
+    headers = create_candidate(client, "uv@example.com")
+    cv_id = upload_cv(client, headers)
+
+    # Hai ngành đầu mới được 0,7 nên chưa đủ, dù ngành thứ ba sẽ đủ.
+    set_cv_top_labels(
+        session_factory,
+        cv_id,
+        0.4,
+        [(IT, 0.4), ("ACCOUNTANT", 0.3), ("FOOD-AND-BEVERAGES", 0.3)],
+    )
+    body = client.post("/candidate/job-recommendations", headers=headers).json()
+
+    assert body["industry_filter"]["applied"] is False
+    assert body["industry_filter"]["reason"] == "low_confidence"
+    assert body["total"] == 2
+
+
+def test_confident_cv_still_uses_top_labels_only(
+    client,
+    session_factory,
+    employer,
+    fake_classifier,
+    monkeypatch,
+):
+    monkeypatch.setattr(config, "INDUSTRY_FILTER_TOP_LABELS", 1)
+    it_job = create_job_of(client, employer, IT, 1)
+    create_job_of(client, employer, "ACCOUNTANT", 2)
+    headers = create_candidate(client, "uv@example.com")
+    cv_id = upload_cv(client, headers)
+
+    set_cv_top_labels(session_factory, cv_id, 0.6, [(IT, 0.6), ("ACCOUNTANT", 0.4)])
+    body = client.post("/candidate/job-recommendations", headers=headers).json()
+
+    assert [item["job_id"] for item in body["items"]] == [it_job]
+    assert [item["label"] for item in body["industry_filter"]["labels"]] == [IT]
 
 
 def test_too_few_jobs_after_filter_does_not_filter(
@@ -248,17 +343,55 @@ def test_job_classifications_are_reused(
     upload_cv(client, headers)
 
     calls: list[int] = []
-    original = industry_classifier.classify_texts
+    original = industry_classifier.classify_vectors
 
-    def spy(texts):
-        calls.append(len(texts))
-        return original(texts)
+    def spy(vectors):
+        calls.append(len(vectors))
+        return original(vectors)
 
-    monkeypatch.setattr(industry_classifier, "classify_texts", spy)
+    monkeypatch.setattr(industry_classifier, "classify_vectors", spy)
     read_recommendations(client, headers)
     read_recommendations(client, headers)
 
     assert calls == []
+
+
+# Phân loại tin và chấm điểm ngữ nghĩa dùng chung vector lưu của tin: mỗi tin
+# chỉ bị sinh vector một lần, lần phân loại không sinh lại.
+def test_job_classification_shares_stored_vectors(
+    client,
+    session_factory,
+    employer,
+    fake_classifier,
+    monkeypatch,
+):
+    from app import industry_features, job_embeddings
+    from app.models import Job, JobEmbedding
+
+    for label, seed in ((IT, 1), ("FOOD-AND-BEVERAGES", 2)):
+        create_job_of(client, employer, label, seed)
+
+    with session_factory() as database_session:
+        job_texts = [
+            job_embeddings.job_text(job)
+            for job in database_session.scalars(select(Job))
+        ]
+
+    embedded: list[str] = []
+    original = industry_features.embed_documents
+
+    def spy(texts):
+        embedded.extend(text for text in texts if text in job_texts)
+        return original(texts)
+
+    monkeypatch.setattr(industry_features, "embed_documents", spy)
+    headers = create_candidate(client, "uv@example.com")
+    upload_cv(client, headers)
+
+    # Mỗi tin được sinh vector đúng một lần dù vừa phân loại vừa chấm điểm.
+    assert sorted(embedded) == sorted(job_texts)
+    assert count_rows(session_factory, JobEmbedding) == 2
+    assert count_rows(session_factory, JobClassification) == 2
 
 
 def test_editing_job_reclassifies_it(

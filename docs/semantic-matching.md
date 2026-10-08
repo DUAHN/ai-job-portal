@@ -38,7 +38,10 @@ Việc chấm điểm chạy ngay trong request, không chạy nền. Có ba th�
 | `backend/app/embedding.py` | Sinh vector cho văn bản và đo độ tương đồng |
 | `backend/app/job_skills.py` | Đọc yêu cầu kỹ năng từ tin tuyển dụng |
 | `backend/app/job_embeddings.py` | Lưu và đọc vector của tin (bảng `job_embeddings`), tính cosine với CV |
-| `backend/build_job_embeddings.py` | Script sinh sẵn vector cho mọi tin đang tuyển |
+| `backend/build_job_embeddings.py` | Script sinh sẵn vector và đọc sẵn kỹ năng cho mọi tin đang tuyển |
+| `backend/app/job_skill_cache.py` | Lưu và đọc kỹ năng của tin (bảng `job_skill_sets`) |
+| `backend/app/score_weights.py` | Đọc trọng số điểm tổng đã học (`models/score_weights.json`), mặc định 60/40 |
+| `backend/ml/learn_score_weights.py` | Học trọng số điểm ngữ nghĩa và điểm kỹ năng từ dữ liệu |
 | `backend/app/matching.py` | Tính ba điểm số, không đụng tới database |
 | `backend/app/match_service.py` | Nối phần tính toán với database, ghi bảng `job_matches` |
 | `backend/app/routers/job_matches.py` | Bốn API xem điểm và xem gợi ý |
@@ -47,6 +50,8 @@ Việc chấm điểm chạy ngay trong request, không chạy nền. Có ba th�
 | `backend/tests/test_matching.py` | Kiểm thử phần tính điểm |
 | `backend/tests/test_job_embeddings.py` | Kiểm thử phần lưu sẵn vector của tin |
 | `backend/tests/test_match_top_k.py` | Kiểm thử chấm hai bước |
+| `backend/tests/test_job_skill_cache.py` | Kiểm thử phần lưu sẵn kỹ năng của tin |
+| `backend/tests/test_score_weights.py` | Kiểm thử đọc trọng số điểm tổng và script học trọng số |
 | `backend/ml/compare_semantic_scoring.py` | So sánh điểm ngữ nghĩa cách cũ và cách chia đoạn |
 | `backend/tests/test_semantic_comparison.py` | Kiểm thử script so sánh |
 | `backend/tests/test_job_match_api.py` | Kiểm thử API điểm phù hợp của một tin |
@@ -78,6 +83,10 @@ thời gian chấm gần như không tăng theo số tin. Mỗi vector lưu kèm
 cách chia đoạn (ví dụ `...MiniLM-L12-v2#chunks-80x8`); đổi mô hình thì vector cũ
 tự được tính lại. Nhà tuyển dụng sửa tin thì vector bị xóa và được sinh lại ở
 lần chấm kế tiếp.
+
+Vector này cũng được dùng để phân loại nhóm nghề của tin (`app/industry_filter.py`):
+mô hình phân loại đọc thẳng vector đã lưu thay vì sinh lại từ văn bản, nên mỗi tin chỉ
+bị sinh vector một lần cho cả việc lọc theo ngành lẫn chấm điểm.
 
 | Cột của `job_embeddings` | Nội dung |
 |---|---|
@@ -115,8 +124,8 @@ cách tính. Kết quả ở `docs/semantic-scoring-comparison.md`.
 .venv\Scripts\python.exe -m ml.compare_semantic_scoring
 ```
 
-Sau khi nạp nhiều tin một lúc (ví dụ bằng `seed_jobs.py`), có thể sinh sẵn vector
-cho mọi tin đang tuyển để ứng viên đầu tiên không phải chờ:
+Sau khi nạp nhiều tin một lúc (ví dụ bằng `seed_jobs.py`), có thể sinh sẵn vector và
+đọc sẵn kỹ năng cho mọi tin đang tuyển để ứng viên đầu tiên không phải chờ:
 
 ```powershell
 .venv\Scripts\python.exe build_job_embeddings.py
@@ -147,6 +156,13 @@ Kỹ năng của tin tuyển dụng được đọc từ `requirements` và `des
 chính từ điển của phần trích xuất CV (`skill_dictionary.py`), nên tên kỹ năng ở
 hai bên luôn cùng một bộ tên chuẩn.
 
+**Lưu sẵn kỹ năng của tin.** Đọc kỹ năng phải quét văn bản với từng cách viết trong từ
+điển nên khá tốn thời gian. Kỹ năng của mỗi tin được đọc một lần, lần đầu tin được đem ra
+chấm, rồi lưu vào bảng `job_skill_sets` (`app/job_skill_cache.py`). Bản lưu kèm mã băm của
+từ điển kỹ năng: sửa từ điển thì bản cũ tự được đọc lại. Nhà tuyển dụng sửa tin thì bản lưu
+bị xóa cùng vector và nhóm ngành. Bảng mới được tạo tự động khi khởi động, không cần xóa
+database.
+
 Chỉ những kỹ năng **có trong từ điển** mới được nhận. Tin tuyển dụng là văn xuôi
 tự do, nếu nhận cả các cụm lạ thì câu như "chăm chỉ, trung thực, chịu được áp
 lực" sẽ bị coi là kỹ năng và hiện lên thành kỹ năng ứng viên còn thiếu.
@@ -168,7 +184,30 @@ là một. Kỹ năng tin yêu cầu mà CV có thì vào `matched_skills`, còn
 overall_score = semantic_score × 0.6 + skill_score × 0.4
 ```
 
-Tỉ lệ nằm ở hằng số `SEMANTIC_WEIGHT` và `SKILL_WEIGHT` trong `matching.py`.
+Tỉ lệ mặc định 60/40 là `DEFAULT_SEMANTIC_WEIGHT` và `DEFAULT_SKILL_WEIGHT` trong
+`app/score_weights.py`. Script `ml/learn_score_weights.py` học tỉ lệ từ dữ liệu: thử trọng
+ngữ nghĩa từ 10% đến 90%, chọn tỉ lệ xếp tin cùng ngành với CV lên trên tin khác ngành tốt
+nhất (AUC) trên nửa số CV, rồi kiểm tra lại trên nửa còn lại. Tỉ lệ học được chỉ được dùng
+khi hơn tỉ lệ mặc định ít nhất 0,002 AUC ở nửa kiểm tra, không thì giữ 60/40.
+
+**Tỉ lệ đang áp dụng: 80% ngữ nghĩa / 20% kỹ năng**, học bằng
+`python -m ml.learn_score_weights --max-semantic-weight 0.8`. AUC nửa kiểm tra là 0,682 so
+với 0,631 của 60/40. Khi không giới hạn, AUC tăng dần tới biên 90% (0,705) vì nhãn "cùng
+ngành" là nhãn thô, không đo được giá trị của kỹ năng khi xếp hạng trong cùng một ngành. Giới
+hạn 80% là lựa chọn để điểm kỹ năng còn ảnh hưởng thật, không phải kết quả tự tìm ra từ dữ
+liệu. Với 80/20 các ngưỡng 80/60/40 vẫn hợp: ngưỡng tương đương của 50 và 30 cũ là khoảng
+59–60 và 38–39 (`docs/semantic-scoring-comparison.md`).
+
+```powershell
+.venv\Scripts\python.exe -m ml.learn_score_weights
+```
+
+Kết quả ghi vào `backend/models/score_weights.json` (hệ thống đọc file này) và
+`docs/score-weights-results.md`. Điểm ngữ nghĩa phụ thuộc vào mô hình embedding và cách
+chia đoạn, nên file trọng số ghi kèm cấu hình đã học; hệ thống chỉ dùng khi cấu hình hiện
+tại trùng, còn lại (kể cả cách dự phòng TF-IDF) dùng 60/40. Đặt `SCORE_WEIGHTS_ENABLED=0`
+để bỏ qua file. Điểm tổng đổi khi áp dụng tỉ lệ mới, nên cần chạy lại
+`ml.compare_semantic_scoring` để xem ba ngưỡng 80/60/40 bên dưới còn hợp không.
 
 Trường hợp riêng: tin tuyển dụng không nêu công nghệ nào nên không nhận ra kỹ
 năng nào thì `skill_score` không có ý nghĩa, khi đó `overall_score` lấy trọn
@@ -221,7 +260,9 @@ tài khoản đang đăng nhập, không nhận `cv_id` từ người gọi.
 - Hệ thống chưa phân biệt kỹ năng bắt buộc và kỹ năng "là lợi thế", hai loại
   hiện có trọng số như nhau.
 - Số năm kinh nghiệm, mức lương và địa điểm chưa được đưa vào điểm.
-- Tỉ lệ 60/40 do chọn tay, chưa dựa trên dữ liệu gán nhãn.
+- Tỉ lệ điểm tổng chỉ học được từ nhãn thô "cùng ngành" (nhóm nghề của tin so với ngành
+  của CV), chưa có đánh giá của người tuyển dụng nên chưa tối ưu cho mức phù hợp chi tiết
+  trong cùng một ngành.
 - Cột `explanation` do LLM viết khi ứng viên mở một tin, xem `docs/llm-explanation.md`.
 - Tin nằm ngoài K tin gần nhất không có điểm, nên không hiện trong gợi ý dù
   điểm kỹ năng của nó có thể cao. Kết quả của các lần chấm trước vẫn được giữ.
@@ -240,5 +281,6 @@ Thứ tự dự kiến:
    điểm ngữ nghĩa (`app/industry_filter.py`).
 2. Đã làm: LLM sinh lời giải thích cho từng kết quả, ghi vào cột `explanation`
    (`docs/llm-explanation.md`).
-3. Học trọng số kết hợp `semantic_score` và `skill_score` từ dữ liệu gán nhãn,
-   thay cho tỉ lệ 60/40 chọn tay.
+3. Đã làm (cần chạy script để tạo file trọng số): học trọng số kết hợp `semantic_score` và
+   `skill_score` từ dữ liệu (`ml/learn_score_weights.py`), thay cho tỉ lệ 60/40 chọn tay.
+   Bước tiếp theo là học từ đánh giá thật của người tuyển dụng thay cho nhãn "cùng ngành".

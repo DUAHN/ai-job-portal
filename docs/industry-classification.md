@@ -138,18 +138,27 @@ CV dưới 20 từ sau khi làm sạch không được phân loại.
 `app/industry_filter.py` dùng nhóm ngành để bỏ bớt tin khác ngành trước khi chạy
 phần so khớp ngữ nghĩa trong `app/match_service.py`.
 
-1. CV phải có nhóm ngành và độ tin cậy từ **0.5** trở lên. Thấp hơn thì không
-   lọc. Khi đó giao diện hiện "Chưa xác định rõ ngành" (các ngành gần nhất chỉ
-   để tham khảo) và lời giải thích của LLM không nêu ngành của CV. Cả ba nơi
-   dùng chung hàm `classification_service.is_confident`; API phân loại trả thêm
-   `is_confident` và `min_confidence`.
-2. Lấy **2 ngành cao nhất** của CV. Với từng tin, lấy **2 nhóm nghề cao nhất**
+1. CV phải có nhóm ngành. Độ tin cậy từ **0.5** trở lên là CV "rõ ngành", dưới
+   mức đó là CV "chưa xác định rõ ngành": giao diện hiện "Chưa xác định rõ
+   ngành" (các ngành gần nhất chỉ để tham khảo) và lời giải thích của LLM không
+   nêu ngành của CV. Ba nơi này dùng chung hàm `classification_service.is_confident`;
+   API phân loại trả thêm `is_confident` và `min_confidence`.
+2. CV rõ ngành: lấy **2 ngành cao nhất**. CV chưa rõ ngành vẫn được lọc, theo
+   **xác suất cộng dồn**: lấy các ngành cao nhất cho tới khi tổng xác suất đạt
+   **0.8**, tối đa **5 ngành**. Nếu 5 ngành đầu vẫn chưa đạt 0.8 thì CV quá mơ hồ,
+   không lọc (`reason` là `low_confidence`). Bản ghi phân loại cũ chỉ lưu 3 ngành
+   nên có thể không đạt, khi đó cũng không lọc cho tới khi CV được phân loại lại.
+   Với từng tin, lấy **2 nhóm nghề cao nhất**
    do mô hình nhóm nghề đoán rồi đổi sang các ngành CV tương ứng
    (`app/job_domains.py`). Tin được giữ nếu có ít nhất một ngành chung với CV.
    Nếu một trong hai nhóm nghề không có ngành CV tương ứng (Logistics, Ngôn ngữ,
    Nghề khác) thì tin luôn được giữ.
 3. Tin quá ít chữ, không phân loại được, luôn được giữ.
 4. Lọc xong còn dưới **3 tin** thì bỏ lọc, chấm toàn bộ tin đang tuyển.
+
+Mô hình phân loại tin đọc thẳng **vector đã lưu** của tin trong `job_embeddings`
+(cùng vector dùng để chấm điểm ngữ nghĩa), không sinh lại từ văn bản, nên mỗi tin
+chỉ bị sinh vector một lần. Tin quá ít chữ (dưới 20 từ) vẫn bị bỏ qua như trước.
 
 Nhóm nghề của tin được dự đoán bằng mô hình riêng cho tin tuyển dụng
 (`app/job_classifier.py`, xem mục cuối), lưu vào bảng `job_classifications`.
@@ -189,13 +198,41 @@ của lần huấn luyện hiện tại:
   tập kiểm thử (không áp ngưỡng) và 91,7% trên CV tiếng Việt (48 CV), xem
   `docs/industry-classification-results.md`.
 
-Ba giá trị trên đổi được bằng biến môi trường, không cần sửa code:
+Các giá trị trên đổi được bằng biến môi trường, không cần sửa code:
 
 | Biến môi trường | Mặc định |
 |---|---|
 | `INDUSTRY_FILTER_MIN_CONFIDENCE` | `0.5` |
 | `INDUSTRY_FILTER_TOP_LABELS` | `2` |
 | `INDUSTRY_FILTER_MIN_JOBS` | `3` |
+| `INDUSTRY_FILTER_CUMULATIVE_PROB` | `0.8` |
+| `INDUSTRY_FILTER_MAX_LABELS` | `5` |
+
+Hai giá trị cuối (xác suất cộng dồn 0.8, tối đa 5 ngành) đã được đo bằng
+`python -m ml.evaluate_cumulative_filter` (chi tiết ở `docs/cumulative-filter-results.md`).
+Script thử xác suất 0.6 đến 0.9 và tối đa 3 đến 8 ngành trên tập kiểm thử, chỉ tính các
+CV có độ tin cậy dưới 0.5 (814 trên 2315 CV tiếng Anh). "Giữ đúng ngành" là xác suất
+ngành đúng của CV nằm trong tập ngành giữ lại, tức tin đúng ngành không bị loại oan:
+
+| Cách lọc CV chưa rõ ngành | CV được lọc | Giữ đúng ngành (chung) | Phần nhãn giữ lại |
+|---|---:|---:|---:|
+| Không lọc | 0% | 100% | 100% |
+| Luôn lọc bằng 2 ngành đầu | 100% | 68,6% | 14,6% |
+| Cộng dồn 0.7, tối đa 5 ngành | 62,2% | 92,3% | 52,0% |
+| **Cộng dồn 0.8, tối đa 5 ngành (đang dùng)** | **31,6%** | **96,1%** | **75,9%** |
+| Cộng dồn 0.8, tối đa 6 ngành | 41,6% | 95,3% | 69,4% |
+| Cộng dồn 0.9, tối đa 5 ngành | 6,3% | 99,5% | 95,2% |
+
+- Luôn lọc bằng 2 ngành đầu làm khoảng 1/3 CV chưa rõ ngành mất hết tin đúng ngành, nên
+  các CV này không được lọc theo cách đó.
+- Cặp 0.8 và 5 ngành giữ đúng ngành 96,1%, đạt mức mục tiêu 95%. Script đề xuất 0.8 và 6
+  ngành vì lọc mạnh hơn một chút, nhưng chỉ bỏ thêm 6,5 điểm % nhãn đổi lấy 0,8 điểm %
+  giữ đúng ngành, lại phải tăng số ngành lưu và phân loại lại mọi CV, nên giữ 0.8 và 5.
+- Tập CV tiếng Việt chỉ có 10 CV chưa rõ ngành (0.8 và 5 ngành giữ đúng 90%), quá ít để
+  kết luận.
+- Đo trên ngành của CV, chưa đo trên tin tuyển dụng thật; mô hình lưu 5 ngành cao nhất
+  của mỗi CV (giao diện chỉ hiện 3). Chọn tối đa trên 5 ngành thì phải tăng
+  `TOP_LABEL_COUNT` trong `app/industry_classifier.py` và phân loại lại CV.
 
 ### Giới hạn
 

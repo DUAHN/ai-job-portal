@@ -22,6 +22,9 @@ MODEL_FORMAT_VERSION = 1
 # hệ thống biết nhãn đã lưu là nhóm nghề hay ngành CV.
 MODEL_NAME_PREFIX = "job-"
 
+# Bộ lọc chỉ so hai nhóm nghề cao nhất của tin, lưu thêm một nhóm để tham khảo.
+JOB_TOP_LABEL_COUNT = 3
+
 _lock = threading.Lock()
 _classifier: industry_classifier.LoadedClassifier | None = None
 _loaded = False
@@ -121,13 +124,32 @@ def classify_texts(texts: list[str | None]) -> list[dict[str, object] | None]:
     if vectors is None:
         return results
 
+    for index, result in zip(positions, classify_vectors(vectors)):
+        results[index] = result
+
+    return results
+
+
+# Đoán nhóm nghề từ vector đã có sẵn (xem industry_classifier.classify_vectors).
+# Tin dùng chung vector lưu trong job_embeddings với việc chấm điểm.
+def classify_vectors(vectors) -> list[dict[str, object] | None]:
+    classifier = load_classifier()
+
+    if classifier is None or len(vectors) == 0:
+        return [None] * len(vectors)
+
     try:
         probabilities = classifier.pipeline.predict_proba(vectors)
         classes = [str(label) for label in classifier.pipeline.classes_]
     except Exception:
-        return results
+        return [None] * len(vectors)
 
-    for index, row in zip(positions, probabilities):
-        results[index] = industry_classifier.build_result(row, classes, classifier.name)
-
-    return results
+    return [
+        industry_classifier.build_result(
+            row,
+            classes,
+            classifier.name,
+            JOB_TOP_LABEL_COUNT,
+        )
+        for row in probabilities
+    ]

@@ -380,7 +380,10 @@ def create_classification_response(
                 label_name=label_display_name(str(item["label"])),
                 confidence=float(item["confidence"]),
             )
-            for item in classification.top_labels or []
+            # Chỉ hiển thị vài ngành đầu, phần còn lại lưu cho bộ lọc.
+            for item in (classification.top_labels or [])[
+                :industry_classifier.DISPLAY_LABEL_COUNT
+            ]
         ],
         is_confident=classification_service.is_confident(classification),
         min_confidence=config.INDUSTRY_FILTER_MIN_CONFIDENCE,
