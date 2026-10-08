@@ -36,15 +36,7 @@ VECTOR_DTYPE = np.float32
 # Tên cấu hình đang dùng, lưu vào job_embeddings.model_name.
 # None nếu mô hình embedding không dùng được.
 def current_model_name() -> str | None:
-    model_name = industry_features.get_embedding_model_name()
-
-    if model_name is None:
-        return None
-
-    return (
-        f"{model_name}"
-        f"#chunks-{industry_features.WORDS_PER_CHUNK}x{industry_features.MAX_CHUNKS}"
-    )
+    return industry_features.get_chunked_model_name()
 
 
 def is_available() -> bool:

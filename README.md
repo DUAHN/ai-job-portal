@@ -30,7 +30,7 @@ Các phần sau đã hoàn thiện:
   bảng `cv_extractions` kèm tên phương pháp đang dùng.
 - Ứng viên xem kết quả trích xuất trên trang CV và yêu cầu trích xuất lại.
 - So khớp ngữ nghĩa giữa CV và tin tuyển dụng bằng Sentence Transformers, điểm
-  tổng hợp 60% ngữ nghĩa và 40% kỹ năng, danh sách việc làm đề xuất.
+  tổng hợp từ ngữ nghĩa và kỹ năng (mặc định 60/40, có thể học tỉ lệ từ dữ liệu), danh sách việc làm đề xuất.
 - Phân loại nhóm ngành của CV bằng mô hình tự huấn luyện, dùng để lọc tin trước
   khi đề xuất.
 - LLM viết lời giải thích bằng tiếng Việt cho điểm phù hợp, hiển thị trên trang

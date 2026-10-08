@@ -22,8 +22,12 @@ MODEL_FORMAT_VERSION = 1
 # CV ít chữ hơn mức này không đủ nội dung để đoán ngành.
 MIN_WORDS = 20
 
-# Số ngành có xác suất cao nhất được lưu kèm kết quả.
-TOP_LABEL_COUNT = 3
+# Số ngành có xác suất cao nhất được lưu kèm kết quả. Bộ lọc theo xác suất cộng
+# dồn (app/industry_filter.py) cần tới INDUSTRY_FILTER_MAX_LABELS ngành.
+TOP_LABEL_COUNT = 5
+
+# Số ngành hiển thị cho người dùng, ít hơn số được lưu.
+DISPLAY_LABEL_COUNT = 3
 
 
 @dataclass
@@ -119,12 +123,13 @@ def build_result(
     probabilities,
     classes: list[str],
     model_name: str,
+    top_count: int = TOP_LABEL_COUNT,
 ) -> dict[str, object]:
     ranked = sorted(
         zip(classes, probabilities),
         key=lambda item: float(item[1]),
         reverse=True,
-    )[:TOP_LABEL_COUNT]
+    )[:top_count]
 
     top_labels = [
         {"label": str(label), "confidence": round(float(value), 4)}
@@ -162,16 +167,29 @@ def classify_texts(texts: list[str | None]) -> list[dict[str, object] | None]:
     if vectors is None:
         return results
 
+    for index, result in zip(positions, classify_vectors(vectors)):
+        results[index] = result
+
+    return results
+
+
+# Phân loại từ vector đã có sẵn (cùng cách sinh vector như industry_features).
+# Dùng khi vector đã được tính cho mục đích khác, ví dụ vector lưu của tin tuyển
+# dụng, để khỏi sinh lại. Kết quả cùng thứ tự với vectors; toàn None nếu không
+# có mô hình hoặc mô hình lỗi.
+def classify_vectors(vectors) -> list[dict[str, object] | None]:
+    classifier = load_classifier()
+
+    if classifier is None or len(vectors) == 0:
+        return [None] * len(vectors)
+
     try:
         probabilities = classifier.pipeline.predict_proba(vectors)
         classes = [str(label) for label in classifier.pipeline.classes_]
     except Exception:
-        return results
+        return [None] * len(vectors)
 
-    for index, row in zip(positions, probabilities):
-        results[index] = build_result(row, classes, classifier.name)
-
-    return results
+    return [build_result(row, classes, classifier.name) for row in probabilities]
 
 
 # Phân loại một văn bản CV.

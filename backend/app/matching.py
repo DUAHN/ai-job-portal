@@ -15,14 +15,9 @@ Module chỉ làm việc với dữ liệu truyền vào, không đụng tới d
 phần API và phần kiểm thử dùng lại được mà không cần dựng sẵn dữ liệu.
 """
 
-from app import embedding
+from app import embedding, score_weights
 from app.cv_extract import normalize_for_match
 from app.job_skills import build_job_text, extract_job_skills
-
-
-# Tỉ lệ đóng góp của từng điểm vào điểm tổng hợp.
-SEMANTIC_WEIGHT = 0.6
-SKILL_WEIGHT = 0.4
 
 # Số kỹ năng tối đa lưu lại cho mỗi kết quả, tránh bản ghi quá lớn.
 MAX_LISTED_SKILLS = 30
@@ -66,18 +61,21 @@ def compare_skills(
     )
 
 
-# Gộp hai điểm thành điểm tổng hợp.
+# Gộp hai điểm thành điểm tổng hợp, theo trọng số ở app/score_weights.py.
 # Tin tuyển dụng không nhận ra được kỹ năng nào thì điểm kỹ năng không
 # có ý nghĩa, khi đó điểm tổng hợp lấy hoàn toàn theo điểm ngữ nghĩa.
 def combine_scores(
     semantic_score: float,
     skill_score: float,
     has_job_skills: bool,
+    weights: tuple[float, float] | None = None,
 ) -> float:
     if not has_job_skills:
         return semantic_score
 
-    return semantic_score * SEMANTIC_WEIGHT + skill_score * SKILL_WEIGHT
+    semantic_weight, skill_weight = weights or score_weights.get_weights()
+
+    return semantic_score * semantic_weight + skill_score * skill_weight
 
 
 # Kết quả rỗng, dùng khi CV chưa có văn bản và chưa có kỹ năng nào.
@@ -109,12 +107,16 @@ def build_source_text(cv_text: str | None, cv_skills: list[str] | None) -> str:
 # semantic_values là độ tương đồng (0 đến 1) đã tính sẵn từ vector lưu trong
 # database (app/job_embeddings.py), kèm model_name của cách tính đó. Không
 # truyền thì module tự tính bằng app/embedding.py như trước.
+#
+# job_skill_lists là kỹ năng của từng tin đã đọc và lưu sẵn (app/job_skill_cache.py),
+# cùng thứ tự với jobs. Không truyền thì module tự đọc từ văn bản của tin.
 def match_cv_with_jobs(
     cv_text: str | None,
     cv_skills: list[str] | None,
     jobs: list[dict[str, str | None]],
     semantic_values: list[float] | None = None,
     model_name: str | None = None,
+    job_skill_lists: list[list[str]] | None = None,
 ) -> list[dict[str, object]]:
     if not jobs:
         return []
@@ -122,16 +124,28 @@ def match_cv_with_jobs(
     if semantic_values is not None and len(semantic_values) != len(jobs):
         raise ValueError("semantic_values phải có cùng số phần tử với jobs")
 
+    if job_skill_lists is not None and len(job_skill_lists) != len(jobs):
+        raise ValueError("job_skill_lists phải có cùng số phần tử với jobs")
+
     skills = cv_skills or []
-    job_skill_lists = [
-        extract_job_skills(job.get("requirements"), job.get("description"))
-        for job in jobs
-    ]
+
+    if job_skill_lists is None:
+        job_skill_lists = [
+            extract_job_skills(job.get("requirements"), job.get("description"))
+            for job in jobs
+        ]
 
     # CV không có chữ (ví dụ CV dạng ảnh scan) và cũng chưa trích xuất
     # được kỹ năng nào thì không có gì để so, trả về kết quả rỗng.
     if not (cv_text or "").strip() and not skills:
         return [empty_result(job_skills) for job_skills in job_skill_lists]
+
+    # Trọng số học từ dữ liệu chỉ đúng với điểm ngữ nghĩa tính từ vector lưu
+    # sẵn của tin. Điểm tự tính ở nhánh dưới dùng cách khác nên giữ tỉ lệ mặc định.
+    weights = score_weights.get_weights() if semantic_values is not None else (
+        score_weights.DEFAULT_SEMANTIC_WEIGHT,
+        score_weights.DEFAULT_SKILL_WEIGHT,
+    )
 
     if semantic_values is None:
         job_texts = [
@@ -158,6 +172,7 @@ def match_cv_with_jobs(
             semantic_value,
             skill_value,
             bool(job_skills),
+            weights,
         )
 
         results.append(

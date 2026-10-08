@@ -16,6 +16,10 @@ os.environ.setdefault("INDUSTRY_CLASSIFIER_ENABLED", "0")
 # Tương tự với mô hình nhóm nghề của tin tuyển dụng (tests/test_job_classifier.py).
 os.environ.setdefault("JOB_CLASSIFIER_ENABLED", "0")
 
+# Kiểm thử không đọc file trọng số điểm tổng thật, luôn dùng tỉ lệ mặc định 60/40.
+# Test nào cần thì tự tạo file trong thư mục tạm (tests/test_score_weights.py).
+os.environ.setdefault("SCORE_WEIGHTS_ENABLED", "0")
+
 # Kiểm thử không gọi LLM thật. Test nào cần thì bật lại và dùng LLM giả.
 os.environ.setdefault("LLM_ENABLED", "0")
 
@@ -99,6 +103,16 @@ def reset_industry_classifier():
     yield
     industry_classifier.reset_classifier_cache()
     job_classifier.reset_classifier_cache()
+
+
+# Trọng số điểm tổng được đọc một lần rồi giữ lại, nên cũng phải xóa giữa các test.
+@pytest.fixture(autouse=True)
+def reset_score_weights():
+    from app import score_weights
+
+    score_weights.reset_cache()
+    yield
+    score_weights.reset_cache()
 
 
 # Kết quả tìm Tesseract được lưu lại cho cả tiến trình, nên phải xóa giữa

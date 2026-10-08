@@ -331,7 +331,7 @@ sửa tin. Danh sách đề xuất trả thêm trường `industry_filter`:
 |---|---|
 | `applied` | `true` nếu danh sách chỉ gồm tin thuộc nhóm ngành phù hợp |
 | `reason` | `applied`, `no_classification`, `low_confidence`, `model_unavailable` hoặc `too_few_jobs` |
-| `labels` | Các ngành cao nhất của CV dùng để lọc, gồm `label` và `label_name` |
+| `labels` | Các ngành của CV dùng để lọc (2 ngành đầu, hoặc các ngành đủ xác suất cộng dồn với CV chưa rõ ngành), gồm `label` và `label_name` |
 | `total_jobs`, `kept_jobs` | Số tin đang tuyển được xét và số tin còn lại sau khi lọc |
 
 Cách tính, mô hình đang dùng và giới hạn xem `docs/semantic-matching.md`.

@@ -96,6 +96,22 @@ MATCH_USE_EMBEDDING_MODEL = os.getenv(
 # lưu kết quả. Chỉ áp dụng khi dùng được mô hình embedding.
 MATCH_TOP_K = max(1, int(os.getenv("MATCH_TOP_K", "200")))
 
+# Trọng số điểm ngữ nghĩa và điểm kỹ năng trong điểm tổng, do script
+# ml/learn_score_weights.py học từ dữ liệu. Thiếu file, file của mô hình
+# embedding khác, hoặc đặt SCORE_WEIGHTS_ENABLED=0 thì dùng tỉ lệ mặc định 60/40
+# (app/score_weights.py).
+SCORE_WEIGHTS_PATH = Path(
+    os.getenv(
+        "SCORE_WEIGHTS_PATH",
+        str(BACKEND_DIR / "models" / "score_weights.json"),
+    )
+)
+
+SCORE_WEIGHTS_ENABLED = os.getenv(
+    "SCORE_WEIGHTS_ENABLED",
+    "1",
+).strip().lower() not in {"0", "false", "no"}
+
 
 # ---- Phân loại nhóm ngành của CV ----
 
@@ -141,6 +157,16 @@ INDUSTRY_FILTER_TOP_LABELS = int(os.getenv("INDUSTRY_FILTER_TOP_LABELS", "2"))
 
 # Lọc xong còn ít tin hơn mức này thì bỏ lọc, chấm toàn bộ.
 INDUSTRY_FILTER_MIN_JOBS = int(os.getenv("INDUSTRY_FILTER_MIN_JOBS", "3"))
+
+# CV có độ tin cậy dưới INDUSTRY_FILTER_MIN_CONFIDENCE vẫn được lọc, nhưng theo
+# xác suất cộng dồn: lấy các ngành cao nhất cho tới khi tổng xác suất đạt mức
+# này. Trong INDUSTRY_FILTER_MAX_LABELS ngành đầu mà tổng chưa đạt thì CV quá
+# mơ hồ, không lọc.
+INDUSTRY_FILTER_CUMULATIVE_PROB = float(
+    os.getenv("INDUSTRY_FILTER_CUMULATIVE_PROB", "0.8")
+)
+
+INDUSTRY_FILTER_MAX_LABELS = int(os.getenv("INDUSTRY_FILTER_MAX_LABELS", "5"))
 
 
 # ---- LLM sinh lời giải thích cho điểm phù hợp ----
