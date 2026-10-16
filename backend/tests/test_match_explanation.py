@@ -106,13 +106,39 @@ def test_cau_lenh_dung_ti_le_mac_dinh_khi_khong_co_file_trong_so(
 def test_cau_lenh_dung_trong_so_dang_ap_dung(monkeypatch):
     monkeypatch.setattr(score_weights, "get_weights", lambda: (0.8, 0.2))
 
-    prompt = me.build_user_prompt(make_input())
+    # 0,8 * 70 + 0,2 * 75,6 = 71,12
+    prompt = me.build_user_prompt(make_input(overall_score=71.1))
 
     assert (
         "Cách tính: điểm tổng = 80% mức giống nội dung + 20% mức khớp kỹ năng"
         in prompt
     )
     assert "60%" not in prompt
+
+
+def test_cau_lenh_ghi_ti_le_mac_dinh_khi_diem_luu_tinh_theo_60_40(monkeypatch):
+    monkeypatch.setattr(score_weights, "get_weights", lambda: (0.8, 0.2))
+
+    # 0,6 * 70 + 0,4 * 75,6 = 72,24: điểm tự tính bằng tỉ lệ mặc định
+    prompt = me.build_user_prompt(make_input(overall_score=72.2))
+
+    assert "điểm tổng = 60% mức giống nội dung + 40% mức khớp kỹ năng" in prompt
+
+
+def test_cau_lenh_ghi_chi_theo_ngu_nghia_khi_tin_khong_co_ky_nang(monkeypatch):
+    monkeypatch.setattr(score_weights, "get_weights", lambda: (0.8, 0.2))
+
+    prompt = me.build_user_prompt(
+        make_input(
+            overall_score=70.0,
+            skill_score=0.0,
+            matched_skills=[],
+            missing_skills=[],
+        )
+    )
+
+    assert "điểm tổng chỉ theo mức giống nội dung" in prompt
+    assert "80%" not in prompt
 
 
 def test_cau_lenh_ghi_ro_khi_thieu_du_lieu():
