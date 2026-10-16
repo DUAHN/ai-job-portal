@@ -15,6 +15,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
+from app import score_weights
 from app.industry_text import clean_classifier_text
 
 
@@ -187,6 +188,17 @@ def format_score(score: float) -> str:
     return str(round(score))
 
 
+# Dòng mô tả cách tính điểm tổng, lấy trọng số đang áp dụng (học được hoặc
+# mặc định 60/40) từ score_weights, cùng nguồn với matching.py.
+def format_formula() -> str:
+    semantic_weight, skill_weight = score_weights.get_weights()
+
+    return (
+        f"- Cách tính: điểm tổng = {round(semantic_weight * 100)}% mức giống "
+        f"nội dung + {round(skill_weight * 100)}% mức khớp kỹ năng"
+    )
+
+
 # Dựng câu lệnh gửi cho LLM từ dữ liệu đã làm sạch.
 def build_user_prompt(data: ExplanationInput) -> str:
     lines = [
@@ -199,7 +211,7 @@ def build_user_prompt(data: ExplanationInput) -> str:
             f"- Mức giống nội dung tin: {format_score(data.semantic_score)}/100"
         ),
         f"- Mức khớp kỹ năng: {format_score(data.skill_score)}/100",
-        "- Cách tính: điểm tổng = 60% mức giống nội dung + 40% mức khớp kỹ năng",
+        format_formula(),
         f"- Kỹ năng đã khớp: {format_list(data.matched_skills)}",
         f"- Kỹ năng còn thiếu: {format_list(data.missing_skills)}",
         "",

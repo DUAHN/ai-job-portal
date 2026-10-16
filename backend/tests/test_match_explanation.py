@@ -3,6 +3,7 @@
 Dữ liệu ở đây đều là dữ liệu giả, không có CV thật.
 """
 
+from app import config, score_weights
 from app import match_explanation as me
 
 
@@ -84,6 +85,34 @@ def test_cau_lenh_chua_diem_ky_nang_va_nganh():
     assert "Kỹ năng còn thiếu: Docker" in prompt
     assert "Nhóm ngành của CV: Công nghệ thông tin" in prompt
     assert "Yêu cầu: Python, SQL, Docker" in prompt
+
+
+def test_cau_lenh_dung_ti_le_mac_dinh_khi_khong_co_file_trong_so(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(config, "SCORE_WEIGHTS_PATH", tmp_path / "khong_co.json")
+    monkeypatch.setattr(config, "SCORE_WEIGHTS_ENABLED", True)
+    score_weights.reset_cache()
+
+    prompt = me.build_user_prompt(make_input())
+
+    score_weights.reset_cache()
+    assert (
+        "Cách tính: điểm tổng = 60% mức giống nội dung + 40% mức khớp kỹ năng"
+        in prompt
+    )
+
+
+def test_cau_lenh_dung_trong_so_dang_ap_dung(monkeypatch):
+    monkeypatch.setattr(score_weights, "get_weights", lambda: (0.8, 0.2))
+
+    prompt = me.build_user_prompt(make_input())
+
+    assert (
+        "Cách tính: điểm tổng = 80% mức giống nội dung + 20% mức khớp kỹ năng"
+        in prompt
+    )
+    assert "60%" not in prompt
 
 
 def test_cau_lenh_ghi_ro_khi_thieu_du_lieu():
