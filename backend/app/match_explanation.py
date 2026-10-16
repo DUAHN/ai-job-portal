@@ -15,6 +15,7 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
+from app import score_weights
 from app.industry_text import clean_classifier_text
 
 
@@ -187,6 +188,48 @@ def format_score(score: float) -> str:
     return str(round(score))
 
 
+# Sai số khi so điểm tổng đã lưu với điểm tính lại: mỗi điểm lưu làm tròn đến
+# 0,1 nên điểm tính lại từ các điểm thành phần có thể lệch tới khoảng 0,1.
+FORMULA_TOLERANCE = 0.15
+
+
+# Dòng mô tả cách tính điểm tổng. Điểm tổng đã lưu có thể được tính bằng trọng
+# số học được, bằng tỉ lệ mặc định (điểm ngữ nghĩa tự tính, không từ vector lưu
+# sẵn) hoặc chỉ theo điểm ngữ nghĩa (tin không nhận ra kỹ năng nào), nên chọn
+# cách tính nào tái tạo đúng điểm tổng đã lưu. Không cách nào khớp thì dùng
+# trọng số đang áp dụng ở score_weights, cùng nguồn với matching.py.
+def format_formula(data: ExplanationInput) -> str:
+    current = score_weights.get_weights()
+    candidates = [
+        current,
+        (
+            score_weights.DEFAULT_SEMANTIC_WEIGHT,
+            score_weights.DEFAULT_SKILL_WEIGHT,
+        ),
+        (1.0, 0.0),
+    ]
+
+    semantic_weight, skill_weight = current
+
+    for weights in candidates:
+        overall = data.semantic_score * weights[0] + data.skill_score * weights[1]
+
+        if abs(overall - data.overall_score) <= FORMULA_TOLERANCE:
+            semantic_weight, skill_weight = weights
+            break
+
+    if skill_weight == 0:
+        return (
+            "- Cách tính: điểm tổng chỉ theo mức giống nội dung "
+            "(tin không có kỹ năng nào nhận ra được)"
+        )
+
+    return (
+        f"- Cách tính: điểm tổng = {round(semantic_weight * 100)}% mức giống "
+        f"nội dung + {round(skill_weight * 100)}% mức khớp kỹ năng"
+    )
+
+
 # Dựng câu lệnh gửi cho LLM từ dữ liệu đã làm sạch.
 def build_user_prompt(data: ExplanationInput) -> str:
     lines = [
@@ -199,7 +242,7 @@ def build_user_prompt(data: ExplanationInput) -> str:
             f"- Mức giống nội dung tin: {format_score(data.semantic_score)}/100"
         ),
         f"- Mức khớp kỹ năng: {format_score(data.skill_score)}/100",
-        "- Cách tính: điểm tổng = 60% mức giống nội dung + 40% mức khớp kỹ năng",
+        format_formula(data),
         f"- Kỹ năng đã khớp: {format_list(data.matched_skills)}",
         f"- Kỹ năng còn thiếu: {format_list(data.missing_skills)}",
         "",
