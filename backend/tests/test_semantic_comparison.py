@@ -1,6 +1,6 @@
 """Kiểm thử script so sánh điểm ngữ nghĩa (ml/compare_semantic_scoring.py).
 
-Dùng bộ sinh vector giả (tests/industry_fakes.py), file Kaggle và VietJobs giả
+Dùng bộ sinh vector giả (tests/industry_fakes.py), file ResumeAtlas và VietJobs giả
 trong thư mục tạm.
 """
 
@@ -169,7 +169,7 @@ def test_main_writes_report_without_cv_text(paths, monkeypatch, capsys):
     report = compare.REPORT_PATH.read_text(encoding="utf-8")
 
     assert "AUC" in report and "Khoảng cách" in report
-    assert "CV tiếng Anh từ Kaggle" in report
+    assert "CV tiếng Anh từ ResumeAtlas" in report
     assert "khác ngôn ngữ" in report
     assert "python" not in report  # không lộ nội dung CV hay tin
     assert compare.RESULTS_PATH.is_file()

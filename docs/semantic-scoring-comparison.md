@@ -2,17 +2,17 @@
 
 Tài liệu do `ml/compare_semantic_scoring.py` tạo ra, chỉ gồm số liệu, không có nội dung CV.
 
-- Thời điểm chạy: 2026-10-08 11:56 UTC
+- Thời điểm chạy: 2026-12-28 07:15 UTC
 - Mô hình embedding: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`
 - Số tin: 260 (phần kiểm thử VietJobs, tối đa 20 tin mỗi nhóm nghề, 13 nhóm)
-- Số CV tiếng Anh: tối đa 5 CV mỗi ngành từ tập kiểm thử Kaggle
-- Thời gian sinh vector: cũ 10.4 giây, mới 37.3 giây
+- Số CV tiếng Anh: tối đa 5 CV mỗi ngành từ tập kiểm thử ResumeAtlas
+- Thời gian sinh vector: cũ 10.5 giây, mới 38.5 giây
 
 Tin "cùng ngành" là tin có nhóm nghề chứa ngành của CV (bảng ánh xạ trong `app/job_domains.py`). Chỉ so điểm ngữ nghĩa; điểm kỹ năng không đổi giữa hai cách.
 
 Cách đọc: điểm cao hơn chưa chắc tốt hơn. Cần xem **khoảng cách** và **AUC**: AUC là xác suất một tin cùng ngành được điểm cao hơn một tin khác ngành (0,5 là đoán mò, 1 là luôn đúng). P@10 là tỉ lệ tin cùng ngành trong 10 tin điểm cao nhất, MRR là 1 chia cho vị trí của tin cùng ngành đầu tiên.
 
-## CV tiếng Anh từ Kaggle (215 CV)
+## CV tiếng Anh từ ResumeAtlas (215 CV)
 
 | Chỉ số | Cũ: nguyên văn bản | Mới: chia đoạn 80 từ | Chênh lệch |
 |---|---:|---:|---:|

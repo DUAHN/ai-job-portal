@@ -5,7 +5,7 @@ Script này chọn tỉ lệ bằng dữ liệu: thử nhiều trọng số ng�
 năng = 1 - trọng số ngữ nghĩa), chọn trọng số xếp tin cùng ngành với CV lên
 trên tin khác ngành tốt nhất.
 
-Dữ liệu và nhãn "cùng ngành" giống ml/compare_semantic_scoring.py (CV Kaggle,
+Dữ liệu và nhãn "cùng ngành" giống ml/compare_semantic_scoring.py (CV ResumeAtlas,
 CV tiếng Việt tự thu, tin VietJobs). Để tránh chọn riêng cho dữ liệu đã dùng:
 
   - CV được chia đôi theo từng ngành: một nửa để chọn trọng số, một nửa chưa

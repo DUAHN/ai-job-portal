@@ -1,6 +1,6 @@
 """Đánh giá mô hình phân loại nhóm ngành khi dùng cho tin tuyển dụng.
 
-Mô hình được học từ CV (Kaggle Resume Dataset) nhưng hệ thống dùng chính mô
+Mô hình được học từ CV (ResumeAtlas) nhưng hệ thống dùng chính mô
 hình đó để đoán ngành của tin tuyển dụng trước khi lọc (app/industry_filter.py).
 Script này đo xem mô hình đoán ngành của tin tuyển dụng đúng tới đâu.
 
