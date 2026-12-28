@@ -126,7 +126,7 @@ def test_bo_du_lieu_danh_gia_hop_le():
     assert len(ids) == len(set(ids))
 
     for case in cases:
-        expected = round(0.6 * case["semantic_score"] + 0.4 * case["skill_score"], 1)
+        expected = round(0.8 * case["semantic_score"] + 0.2 * case["skill_score"], 1) if case["matched_skills"] or case["missing_skills"] else case["semantic_score"]
         assert case["overall_score"] == expected
         skills = case["matched_skills"] + case["missing_skills"]
         assert set(skills) <= set(SKILL_ALIASES), case["id"]
