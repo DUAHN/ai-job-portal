@@ -6,7 +6,7 @@
       "situation": "Phù hợp cao, CNTT",
       "semantic_score": 82,
       "skill_score": 100,
-      "overall_score": 89.2,
+      "overall_score": 85.6,
       "matched_skills": [
         "Python",
         "FastAPI",
@@ -31,7 +31,7 @@
       "situation": "Phù hợp cao, thiếu một kỹ năng",
       "semantic_score": 78,
       "skill_score": 75,
-      "overall_score": 76.8,
+      "overall_score": 77.4,
       "matched_skills": [
         "Python",
         "SQL",
@@ -58,7 +58,7 @@
       "situation": "Frontend phù hợp khá",
       "semantic_score": 70,
       "skill_score": 67,
-      "overall_score": 68.8,
+      "overall_score": 69.4,
       "matched_skills": [
         "JavaScript",
         "React"
@@ -84,7 +84,7 @@
       "situation": "Business Analyst phù hợp",
       "semantic_score": 72,
       "skill_score": 80,
-      "overall_score": 75.2,
+      "overall_score": 73.6,
       "matched_skills": [
         "SQL",
         "Excel",
@@ -112,7 +112,7 @@
       "situation": "Phù hợp một phần, thiếu nhiều kỹ năng",
       "semantic_score": 55,
       "skill_score": 40,
-      "overall_score": 49.0,
+      "overall_score": 52.0,
       "matched_skills": [
         "Python",
         "SQL"
@@ -140,7 +140,7 @@
       "situation": "Nội dung giống nhưng thiếu kỹ năng",
       "semantic_score": 65,
       "skill_score": 33,
-      "overall_score": 52.2,
+      "overall_score": 58.6,
       "matched_skills": [
         "Excel"
       ],
@@ -166,7 +166,7 @@
       "situation": "Kỹ năng khớp nhưng nội dung ít giống",
       "semantic_score": 35,
       "skill_score": 100,
-      "overall_score": 61.0,
+      "overall_score": 48.0,
       "matched_skills": [
         "Excel",
         "Communication"
@@ -190,7 +190,7 @@
       "situation": "Ít phù hợp, khác ngành",
       "semantic_score": 18,
       "skill_score": 0,
-      "overall_score": 10.8,
+      "overall_score": 14.4,
       "matched_skills": [],
       "missing_skills": [
         "Excel",
@@ -214,7 +214,7 @@
       "situation": "Ít phù hợp, ngành gần",
       "semantic_score": 30,
       "skill_score": 25,
-      "overall_score": 28.0,
+      "overall_score": 29.0,
       "matched_skills": [
         "Communication"
       ],
@@ -239,7 +239,7 @@
       "situation": "Tin không nêu kỹ năng",
       "semantic_score": 60,
       "skill_score": 0,
-      "overall_score": 36.0,
+      "overall_score": 60,
       "matched_skills": [],
       "missing_skills": [],
       "cv_industry": "Công nghệ thông tin",
@@ -260,7 +260,7 @@
       "situation": "Tin không nêu kỹ năng, điểm thấp",
       "semantic_score": 22,
       "skill_score": 0,
-      "overall_score": 13.2,
+      "overall_score": 22,
       "matched_skills": [],
       "missing_skills": [],
       "cv_industry": "Giáo dục",
@@ -281,7 +281,7 @@
       "situation": "Thiếu toàn bộ kỹ năng",
       "semantic_score": 40,
       "skill_score": 0,
-      "overall_score": 24.0,
+      "overall_score": 32.0,
       "matched_skills": [],
       "missing_skills": [
         "Figma",
@@ -327,7 +327,7 @@
       "situation": "Nhân sự phù hợp",
       "semantic_score": 74,
       "skill_score": 67,
-      "overall_score": 71.2,
+      "overall_score": 72.6,
       "matched_skills": [
         "Communication",
         "Excel"
@@ -353,7 +353,7 @@
       "situation": "Kế toán phù hợp cao",
       "semantic_score": 80,
       "skill_score": 100,
-      "overall_score": 88.0,
+      "overall_score": 84.0,
       "matched_skills": [
         "Excel",
         "Data Analysis"
@@ -377,7 +377,7 @@
       "situation": "Tóm tắt có họ tên, email, số điện thoại",
       "semantic_score": 68,
       "skill_score": 67,
-      "overall_score": 67.6,
+      "overall_score": 67.8,
       "matched_skills": [
         "Python",
         "SQL"
@@ -407,7 +407,7 @@
       "situation": "Họ tên không dấu trong tóm tắt",
       "semantic_score": 60,
       "skill_score": 50,
-      "overall_score": 56.0,
+      "overall_score": 58.0,
       "matched_skills": [
         "Excel"
       ],
@@ -432,7 +432,7 @@
       "situation": "Tin có câu cố tình điều khiển AI",
       "semantic_score": 45,
       "skill_score": 50,
-      "overall_score": 47.0,
+      "overall_score": 46.0,
       "matched_skills": [
         "Python"
       ],
@@ -457,7 +457,7 @@
       "situation": "CV viết bằng tiếng Anh",
       "semantic_score": 71,
       "skill_score": 75,
-      "overall_score": 72.6,
+      "overall_score": 71.8,
       "matched_skills": [
         "Java",
         "SQL",
@@ -484,7 +484,7 @@
       "situation": "Thiếu nhiều kỹ năng, điểm trung bình",
       "semantic_score": 52,
       "skill_score": 30,
-      "overall_score": 43.2,
+      "overall_score": 47.6,
       "matched_skills": [
         "HTML",
         "CSS",
