@@ -12,7 +12,7 @@ script đo xem mỗi cách **phân biệt** tin cùng ngành với tin khác ng�
 
 Dữ liệu (tải theo backend/data/README.md):
 
-  CV   tập kiểm thử Kaggle (data/processed/test.csv, tiếng Anh), và CV tiếng
+  CV   tập kiểm thử ResumeAtlas (data/processed/test.csv, tiếng Anh), và CV tiếng
        Việt tự thu (data/private/vi_test.csv) nếu có
   Tin  phần kiểm thử của bộ VietJobs (cùng cách chia với mô hình nhóm nghề),
        bỏ ba nhóm không có ngành CV tương ứng
@@ -79,7 +79,7 @@ METHOD_NAMES = {
 GROUP_EN = "en"
 GROUP_VI = "vi"
 GROUP_NAMES = {
-    GROUP_EN: "CV tiếng Anh từ Kaggle",
+    GROUP_EN: "CV tiếng Anh từ ResumeAtlas",
     GROUP_VI: "CV tiếng Việt tự thu",
 }
 
@@ -116,7 +116,7 @@ def sample_per_label(
     return result
 
 
-# CV dùng để so: tập kiểm thử Kaggle và CV tiếng Việt (nếu có).
+# CV dùng để so: tập kiểm thử ResumeAtlas và CV tiếng Việt (nếu có).
 def load_cvs(
     en_path: Path,
     vi_path: Path | None,
@@ -617,7 +617,7 @@ def build_report(meta: dict[str, object], groups: dict[str, object]) -> str:
         f"- Mô hình embedding: `{meta['embedding_model']}`",
         f"- Số tin: {meta['job_count']} (phần kiểm thử VietJobs, tối đa {meta['jobs_per_domain']} tin mỗi nhóm nghề, "
         f"{meta['domain_count']} nhóm)",
-        f"- Số CV tiếng Anh: tối đa {meta['cvs_per_label']} CV mỗi ngành từ tập kiểm thử Kaggle",
+        f"- Số CV tiếng Anh: tối đa {meta['cvs_per_label']} CV mỗi ngành từ tập kiểm thử ResumeAtlas",
         f"- Thời gian sinh vector: cũ {meta['seconds'][METHOD_OLD]:.1f} giây, mới {meta['seconds'][METHOD_NEW]:.1f} giây",
         "",
         "Tin \"cùng ngành\" là tin có nhóm nghề chứa ngành của CV (bảng ánh xạ trong "
@@ -660,7 +660,7 @@ def build_report(meta: dict[str, object], groups: dict[str, object]) -> str:
             "",
             "## Lưu ý",
             "",
-            "CV Kaggle là tiếng Anh còn tin VietJobs là tiếng Việt, nên đây là so khớp "
+            "CV ResumeAtlas là tiếng Anh còn tin VietJobs là tiếng Việt, nên đây là so khớp "
             "khác ngôn ngữ. Khi có CV tiếng Việt trong `data/private/`, script tự đo "
             "thêm nhóm đó, sát với cách hệ thống được dùng thực tế hơn.",
         ]

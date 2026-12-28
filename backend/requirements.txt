@@ -43,8 +43,8 @@ PyYAML==6.0.3
 rich-toolkit==0.20.3
 rich==15.0.0
 rignore==0.8.1
-scikit-learn==1.7.2
-sentence-transformers==5.1.2
+scikit-learn==1.9.1
+sentence-transformers==6.0.1
 sentry-sdk==2.67.1
 shellingham==1.5.4
 SQLAlchemy==2.0.52

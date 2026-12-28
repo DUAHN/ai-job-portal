@@ -2,7 +2,7 @@
 
 Tài liệu do `ml/learn_score_weights.py` tạo ra, chỉ gồm số liệu, không có nội dung CV.
 
-- Thời điểm chạy: 2026-10-08 11:55 UTC
+- Thời điểm chạy: 2026-12-28 07:14 UTC
 - Mô hình embedding: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2#chunks-80x8`
 - Số tin: 260; số CV: 263 (130 để chọn trọng số, 133 để kiểm tra)
 - Trọng số ngữ nghĩa thử từ 10% đến 80%, bước 5%
@@ -55,7 +55,7 @@ Tài liệu do `ml/learn_score_weights.py` tạo ra, chỉ gồm số liệu, kh
 | 75% | 25% | 0.668 | 0.509 | 24.8% |
 | 80% | 20% | 0.682 | 0.543 | 27.2% |
 
-### Nửa kiểm tra: CV tiếng Anh từ Kaggle (105 CV)
+### Nửa kiểm tra: CV tiếng Anh từ ResumeAtlas (105 CV)
 
 | Trọng số ngữ nghĩa | AUC | MRR | P@10 |
 |---:|---:|---:|---:|
