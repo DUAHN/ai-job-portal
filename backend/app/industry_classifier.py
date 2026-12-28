@@ -43,8 +43,8 @@ _loaded = False
 
 
 # Kiểm tra file mô hình có dùng được với cấu hình hiện tại không.
-def is_compatible(info: dict) -> bool:
-    if info.get("format_version") != MODEL_FORMAT_VERSION:
+def is_compatible(info: dict, format_version: int = MODEL_FORMAT_VERSION) -> bool:
+    if info.get("format_version") != format_version:
         return False
 
     # Vector lúc dự đoán phải do đúng mô hình embedding và đúng cách chia
@@ -55,6 +55,35 @@ def is_compatible(info: dict) -> bool:
     return (
         info.get("words_per_chunk") == industry_features.WORDS_PER_CHUNK
         and info.get("max_chunks") == industry_features.MAX_CHUNKS
+    )
+
+
+# Đọc một file mô hình, trả về None nếu không dùng được. job_classifier cũng
+# dùng hàm này, khác nhau ở phiên bản định dạng và tiền tố tên mô hình.
+def read_model_file(
+    path,
+    format_version: int,
+    name_prefix: str = "",
+) -> LoadedClassifier | None:
+    if not path.is_file():
+        return None
+
+    try:
+        import joblib
+
+        saved = joblib.load(path)
+        info = dict(saved["info"])
+        pipeline = saved["pipeline"]
+    except Exception:
+        return None
+
+    if not is_compatible(info, format_version):
+        return None
+
+    return LoadedClassifier(
+        pipeline=pipeline,
+        info=info,
+        name=f"{name_prefix}{info.get('config', 'unknown')}-v{format_version}",
     )
 
 
@@ -73,29 +102,11 @@ def load_classifier() -> LoadedClassifier | None:
         _loaded = True
         _classifier = None
 
-        if not config.INDUSTRY_CLASSIFIER_ENABLED:
-            return None
-
-        if not config.INDUSTRY_MODEL_PATH.is_file():
-            return None
-
-        try:
-            import joblib
-
-            saved = joblib.load(config.INDUSTRY_MODEL_PATH)
-            info = dict(saved["info"])
-            pipeline = saved["pipeline"]
-        except Exception:
-            return None
-
-        if not is_compatible(info):
-            return None
-
-        _classifier = LoadedClassifier(
-            pipeline=pipeline,
-            info=info,
-            name=f"{info.get('config', 'unknown')}-v{MODEL_FORMAT_VERSION}",
-        )
+        if config.INDUSTRY_CLASSIFIER_ENABLED:
+            _classifier = read_model_file(
+                config.INDUSTRY_MODEL_PATH,
+                MODEL_FORMAT_VERSION,
+            )
 
         return _classifier
 
@@ -144,15 +155,14 @@ def build_result(
     }
 
 
-# Phân loại nhiều văn bản cùng lúc. Kết quả cùng thứ tự với đầu vào; văn bản
-# nào không phân loại được thì ở vị trí đó là None.
-def classify_texts(texts: list[str | None]) -> list[dict[str, object] | None]:
+# Phân loại các văn bản đủ chữ bằng hàm classify (nhận vector, trả kết quả).
+# Kết quả cùng thứ tự với đầu vào; văn bản nào không phân loại được thì ở vị
+# trí đó là None.
+def classify_long_texts(
+    texts: list[str | None],
+    classify,
+) -> list[dict[str, object] | None]:
     results: list[dict[str, object] | None] = [None] * len(texts)
-    classifier = load_classifier()
-
-    if classifier is None:
-        return results
-
     positions = [
         index for index, text in enumerate(texts) if has_enough_text(text)
     ]
@@ -167,19 +177,28 @@ def classify_texts(texts: list[str | None]) -> list[dict[str, object] | None]:
     if vectors is None:
         return results
 
-    for index, result in zip(positions, classify_vectors(vectors)):
+    for index, result in zip(positions, classify(vectors)):
         results[index] = result
 
     return results
 
 
-# Phân loại từ vector đã có sẵn (cùng cách sinh vector như industry_features).
-# Dùng khi vector đã được tính cho mục đích khác, ví dụ vector lưu của tin tuyển
-# dụng, để khỏi sinh lại. Kết quả cùng thứ tự với vectors; toàn None nếu không
-# có mô hình hoặc mô hình lỗi.
-def classify_vectors(vectors) -> list[dict[str, object] | None]:
-    classifier = load_classifier()
+# Phân loại nhiều văn bản cùng lúc, xem classify_long_texts.
+def classify_texts(texts: list[str | None]) -> list[dict[str, object] | None]:
+    # Chưa có mô hình thì khỏi sinh vector.
+    if load_classifier() is None:
+        return [None] * len(texts)
 
+    return classify_long_texts(texts, classify_vectors)
+
+
+# Chạy một mô hình đã nạp trên các vector. Toàn None nếu không có mô hình hoặc
+# mô hình lỗi.
+def predict_vectors(
+    classifier: LoadedClassifier | None,
+    vectors,
+    top_count: int = TOP_LABEL_COUNT,
+) -> list[dict[str, object] | None]:
     if classifier is None or len(vectors) == 0:
         return [None] * len(vectors)
 
@@ -189,7 +208,17 @@ def classify_vectors(vectors) -> list[dict[str, object] | None]:
     except Exception:
         return [None] * len(vectors)
 
-    return [build_result(row, classes, classifier.name) for row in probabilities]
+    return [
+        build_result(row, classes, classifier.name, top_count)
+        for row in probabilities
+    ]
+
+
+# Phân loại từ vector đã có sẵn (cùng cách sinh vector như industry_features).
+# Dùng khi vector đã được tính cho mục đích khác, ví dụ vector lưu của tin tuyển
+# dụng, để khỏi sinh lại. Kết quả cùng thứ tự với vectors.
+def classify_vectors(vectors) -> list[dict[str, object] | None]:
+    return predict_vectors(load_classifier(), vectors)
 
 
 # Phân loại một văn bản CV.

@@ -5,11 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import explanation_service, industry_filter, match_service
+from app import explanation_service, industry_filter, lookups, match_service
 from app.database import get_db
 from app.dependencies import candidate_required
 from app.industry_labels import label_display_name
-from app.models import CV, CandidateProfile, Job, JobMatch, User
+from app.models import CV, Job, JobMatch, User
 from app.schemas import (
     IndustryFilterResponse,
     IndustryLabelResponse,
@@ -24,45 +24,6 @@ router = APIRouter(
     prefix="/candidate",
     tags=["Job Matching"],
 )
-
-
-# Ứng viên phải có hồ sơ trước khi xem điểm phù hợp.
-def get_candidate_profile(
-    current_user: User,
-    database_session: Session,
-) -> CandidateProfile:
-    profile = database_session.scalar(
-        select(CandidateProfile).where(
-            CandidateProfile.user_id == current_user.id
-        )
-    )
-
-    if not profile:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Cần tạo hồ sơ ứng viên trước khi xem điểm phù hợp",
-        )
-
-    return profile
-
-
-# Mỗi ứng viên chỉ giữ một CV nên luôn lấy CV của hồ sơ đang đăng nhập.
-# Đây cũng là chỗ bảo đảm ứng viên không xem được kết quả của CV người khác.
-def get_current_cv(
-    profile: CandidateProfile,
-    database_session: Session,
-) -> CV:
-    cv = database_session.scalar(
-        select(CV).where(CV.candidate_profile_id == profile.id)
-    )
-
-    if not cv:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Chưa có CV nào được tải lên",
-        )
-
-    return cv
 
 
 # Chỉ chấm điểm với tin đang tuyển của nhà tuyển dụng còn hoạt động,
@@ -81,14 +42,19 @@ def get_open_job(job_id: int, database_session: Session) -> Job:
     return job
 
 
-# Lấy CV của ứng viên đang đăng nhập, dùng chung cho mọi endpoint bên dưới.
+# CV của ứng viên đang đăng nhập, dùng chung cho mọi endpoint bên dưới.
+# Đây cũng là chỗ bảo đảm ứng viên không xem được kết quả của CV người khác.
 def get_own_cv(
     current_user: User,
     database_session: Session,
 ) -> CV:
-    profile = get_candidate_profile(current_user, database_session)
+    profile = lookups.require_candidate_profile(
+        current_user,
+        database_session,
+        "Cần tạo hồ sơ ứng viên trước khi xem điểm phù hợp",
+    )
 
-    return get_current_cv(profile, database_session)
+    return lookups.require_cv(profile, database_session)
 
 
 # Gộp một kết quả so khớp và tin tuyển dụng thành dữ liệu trả về.
@@ -190,6 +156,16 @@ LimitQuery = Annotated[
 ]
 
 
+# Chấm một cặp CV và tin rồi lưu ngay.
+def run_and_save_match(cv: CV, job: Job, database_session: Session) -> JobMatch:
+    match = match_service.run_match(cv, job, database_session)
+
+    database_session.commit()
+    database_session.refresh(match)
+
+    return match
+
+
 # Xem điểm phù hợp giữa CV của mình và một tin tuyển dụng.
 # Đã chấm rồi thì trả về kết quả đã lưu, chưa có thì chấm và lưu lại.
 @router.get(
@@ -213,12 +189,7 @@ def read_job_match(
     if saved_match:
         return saved_match
 
-    match = match_service.run_match(cv, job, database_session)
-
-    database_session.commit()
-    database_session.refresh(match)
-
-    return match
+    return run_and_save_match(cv, job, database_session)
 
 
 # Chấm lại điểm phù hợp cho một cặp CV và tin, kết quả mới đè kết quả cũ.
@@ -235,12 +206,7 @@ def rerun_job_match(
     cv = get_own_cv(current_user, database_session)
     job = get_open_job(job_id, database_session)
 
-    match = match_service.run_match(cv, job, database_session)
-
-    database_session.commit()
-    database_session.refresh(match)
-
-    return match
+    return run_and_save_match(cv, job, database_session)
 
 
 # Lấy kết quả so khớp đã lưu của một cặp CV và tin, chưa có thì chấm ngay.

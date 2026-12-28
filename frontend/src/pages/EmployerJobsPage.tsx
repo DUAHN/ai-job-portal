@@ -2,12 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useAuth } from '../auth/useAuth'
-import { ApiError, apiFetch } from '../lib/api'
-import {
-  APPLICATION_STATUSES,
-  getStatusDisplay,
-  type ApplicationStatus,
-} from '../lib/applicationStatus'
+import { ApiError, apiFetch, getErrorMessage } from '../lib/api'
+import type { ApplicationStatus } from '../lib/applicationStatus'
 import {
   collectErrors,
   fieldClassName,
@@ -15,6 +11,8 @@ import {
   type FieldErrors,
 } from '../lib/validation'
 import FieldError from '../components/FieldError'
+import JobApplicantList from '../components/JobApplicantList'
+import JobStatusBadge from '../components/JobStatusBadge'
 import type { EmployerApplication, EmployerJob, JobOptions } from '../types'
 
 // Trang nhà tuyển dụng đăng tin, sửa tin và xem ứng viên đã ứng tuyển.
@@ -81,9 +79,7 @@ function EmployerJobsPage() {
           setNeedsProfile(true)
         } else {
           setErrorMessage(
-            error instanceof Error
-              ? error.message
-              : 'Không thể tải danh sách việc làm.',
+            getErrorMessage(error, 'Không thể tải danh sách việc làm.'),
           )
         }
       } finally {
@@ -126,6 +122,18 @@ function EmployerJobsPage() {
     }
   }, [])
 
+  // Tin cũ có thể chứa địa điểm hoặc loại hình nhập tay mà backend không còn
+  // chấp nhận, tức là không nằm trong dropdown.
+  function checkStoredOptions(job: EmployerJob) {
+    return {
+      isKnownLocation:
+        !job.location || jobOptions.locations.includes(job.location),
+      isKnownEmploymentType:
+        !job.employment_type ||
+        jobOptions.employment_types.includes(job.employment_type),
+    }
+  }
+
   function resetForm() {
     setEditingJobId(null)
     setTitle('')
@@ -139,22 +147,15 @@ function EmployerJobsPage() {
   }
 
   function startEditing(job: EmployerJob) {
-    // Tin cũ có thể chứa địa điểm hoặc loại hình nhập tay, không nằm trong
-    // dropdown. Khi đó bỏ trống để nhà tuyển dụng chọn lại.
-    const storedLocation = job.location ?? ''
-    const storedEmploymentType = job.employment_type ?? ''
-    const isKnownLocation =
-      storedLocation === '' || jobOptions.locations.includes(storedLocation)
-    const isKnownEmploymentType =
-      storedEmploymentType === '' ||
-      jobOptions.employment_types.includes(storedEmploymentType)
+    // Giá trị không còn hợp lệ thì bỏ trống để nhà tuyển dụng chọn lại.
+    const { isKnownLocation, isKnownEmploymentType } = checkStoredOptions(job)
 
     setEditingJobId(job.id)
     setTitle(job.title)
     setDescription(job.description)
     setRequirements(job.requirements)
-    setLocation(isKnownLocation ? storedLocation : '')
-    setEmploymentType(isKnownEmploymentType ? storedEmploymentType : '')
+    setLocation(isKnownLocation ? (job.location ?? '') : '')
+    setEmploymentType(isKnownEmploymentType ? (job.employment_type ?? '') : '')
     setIsActive(job.is_active)
     setHasLegacyValue(!isKnownLocation || !isKnownEmploymentType)
     setFieldErrors({})
@@ -209,9 +210,7 @@ function EmployerJobsPage() {
       setSuccessMessage(message)
     } catch (error) {
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Không thể lưu tin tuyển dụng.',
+        getErrorMessage(error, 'Không thể lưu tin tuyển dụng.'),
       )
     } finally {
       setIsSaving(false)
@@ -238,9 +237,7 @@ function EmployerJobsPage() {
       setApplications(data)
     } catch (error) {
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Không thể tải danh sách ứng viên.',
+        getErrorMessage(error, 'Không thể tải danh sách ứng viên.'),
       )
     } finally {
       setIsLoadingApplications(false)
@@ -272,9 +269,7 @@ function EmployerJobsPage() {
       )
     } catch (error) {
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Không thể cập nhật trạng thái đơn ứng tuyển.',
+        getErrorMessage(error, 'Không thể cập nhật trạng thái đơn ứng tuyển.'),
       )
     } finally {
       setUpdatingApplicationId(null)
@@ -285,13 +280,9 @@ function EmployerJobsPage() {
     setErrorMessage('')
     setSuccessMessage('')
 
-    // Tin cũ có thể chứa giá trị nhập tay mà backend không còn chấp nhận.
-    // Bỏ trống các giá trị đó để thao tác tạm dừng / mở lại không bị lỗi.
-    const isKnownLocation =
-      !job.location || jobOptions.locations.includes(job.location)
-    const isKnownEmploymentType =
-      !job.employment_type ||
-      jobOptions.employment_types.includes(job.employment_type)
+    // Bỏ trống giá trị cũ không còn hợp lệ để thao tác tạm dừng / mở lại
+    // không bị lỗi.
+    const { isKnownLocation, isKnownEmploymentType } = checkStoredOptions(job)
 
     try {
       await apiFetch(`/employer/jobs/${job.id}`, {
@@ -320,9 +311,7 @@ function EmployerJobsPage() {
       )
     } catch (error) {
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Không thể thay đổi trạng thái tin tuyển dụng.',
+        getErrorMessage(error, 'Không thể thay đổi trạng thái tin tuyển dụng.'),
       )
     }
   }
@@ -534,15 +523,7 @@ function EmployerJobsPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <h3 className="font-semibold text-slate-900">{job.title}</h3>
 
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                      job.is_active
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    {job.is_active ? 'Đang tuyển' : 'Đã tạm dừng'}
-                  </span>
+                  <JobStatusBadge isActive={job.is_active} />
                 </div>
 
                 <p className="mt-2 text-sm text-slate-600">
@@ -581,79 +562,11 @@ function EmployerJobsPage() {
                 </div>
 
                 {applicationsJobId === job.id && (
-                  <div className="mt-4 rounded-lg bg-slate-50 p-4">
-                    <h4 className="text-sm font-semibold text-slate-900">
-                      Ứng viên đã ứng tuyển
-                    </h4>
-
-                    {applications.length === 0 ? (
-                      <p className="mt-2 text-sm text-slate-600">
-                        Chưa có ứng viên nào ứng tuyển tin này.
-                      </p>
-                    ) : (
-                      <ul className="mt-3 space-y-2">
-                        {applications.map((application) => (
-                          <li
-                            key={application.id}
-                            className="rounded-lg bg-white p-3 text-sm"
-                          >
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                              <div>
-                                <p className="font-medium text-slate-900">
-                                  {application.full_name}
-                                </p>
-                                <p className="text-slate-600">
-                                  {application.email}
-                                </p>
-                                <p className="text-slate-600">
-                                  {application.location ??
-                                    'Chưa cập nhật địa điểm'}
-                                </p>
-                              </div>
-
-                              <span
-                                className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                                  getStatusDisplay(application.status)
-                                    .badgeClassName
-                                }`}
-                              >
-                                {
-                                  getStatusDisplay(application.status)
-                                    .employerLabel
-                                }
-                              </span>
-                            </div>
-
-                            <div className="mt-3 flex flex-wrap gap-2">
-                              {APPLICATION_STATUSES.filter(
-                                (option) => option !== application.status,
-                              ).map((option) => (
-                                <button
-                                  key={option}
-                                  type="button"
-                                  onClick={() =>
-                                    changeApplicationStatus(
-                                      application.id,
-                                      option,
-                                    )
-                                  }
-                                  disabled={
-                                    updatingApplicationId === application.id
-                                  }
-                                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                                >
-                                  {
-                                    getStatusDisplay(option)
-                                      .employerLabel
-                                  }
-                                </button>
-                              ))}
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
+                  <JobApplicantList
+                    applications={applications}
+                    updatingApplicationId={updatingApplicationId}
+                    onChangeStatus={changeApplicationStatus}
+                  />
                 )}
               </article>
             ))}

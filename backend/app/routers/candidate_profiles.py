@@ -1,9 +1,9 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import lookups
 from app.database import get_db
 from app.dependencies import candidate_required
 from app.models import CandidateProfile, User
@@ -28,11 +28,7 @@ def read_candidate_profile(
     current_user: Annotated[User, Depends(candidate_required)],
     database_session: Annotated[Session, Depends(get_db)],
 ) -> CandidateProfile:
-    profile = database_session.scalar(
-        select(CandidateProfile).where(
-            CandidateProfile.user_id == current_user.id
-        )
-    )
+    profile = lookups.find_candidate_profile(current_user, database_session)
 
     if not profile:
         raise HTTPException(
@@ -53,11 +49,7 @@ def update_candidate_profile(
     current_user: Annotated[User, Depends(candidate_required)],
     database_session: Annotated[Session, Depends(get_db)],
 ) -> CandidateProfile:
-    profile = database_session.scalar(
-        select(CandidateProfile).where(
-            CandidateProfile.user_id == current_user.id
-        )
-    )
+    profile = lookups.find_candidate_profile(current_user, database_session)
 
     if not profile:
         profile = CandidateProfile(

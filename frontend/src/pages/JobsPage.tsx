@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { useAuth } from '../auth/useAuth'
-import { apiFetch } from '../lib/api'
+import { apiFetch, getErrorMessage } from '../lib/api'
 import type {
   CandidateApplication,
   JobFilterOptions,
@@ -82,9 +82,7 @@ function JobsPage() {
       } catch (error) {
         if (!isCancelled) {
           setErrorMessage(
-            error instanceof Error
-              ? error.message
-              : 'Không thể tải danh sách việc làm.',
+            getErrorMessage(error, 'Không thể tải danh sách việc làm.'),
           )
         }
       } finally {

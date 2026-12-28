@@ -19,6 +19,7 @@ from app import (
     config,
     cv_storage,
     industry_classifier,
+    lookups,
     match_service,
 )
 from app.cv_extract import extract_from_text
@@ -52,42 +53,23 @@ router = APIRouter(
 )
 
 
-# Ứng viên phải có hồ sơ trước khi làm việc với CV.
+# Hồ sơ của ứng viên đang đăng nhập, bắt buộc có trước khi làm việc với CV.
 def get_candidate_profile(
     current_user: User,
     database_session: Session,
 ) -> CandidateProfile:
-    profile = database_session.scalar(
-        select(CandidateProfile).where(
-            CandidateProfile.user_id == current_user.id
-        )
+    return lookups.require_candidate_profile(
+        current_user,
+        database_session,
+        "Cần tạo hồ sơ ứng viên trước khi tải CV",
     )
 
-    if not profile:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Cần tạo hồ sơ ứng viên trước khi tải CV",
-        )
 
-    return profile
+# CV của ứng viên đang đăng nhập, dùng chung cho mọi endpoint xem và sửa CV.
+def get_own_cv(current_user: User, database_session: Session) -> CV:
+    profile = get_candidate_profile(current_user, database_session)
 
-
-# Mỗi ứng viên chỉ giữ một CV, nên luôn lấy bản ghi của hồ sơ đang đăng nhập.
-def get_current_cv(
-    profile: CandidateProfile,
-    database_session: Session,
-) -> CV:
-    cv = database_session.scalar(
-        select(CV).where(CV.candidate_profile_id == profile.id)
-    )
-
-    if not cv:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Chưa có CV nào được tải lên",
-        )
-
-    return cv
+    return lookups.require_cv(profile, database_session)
 
 
 # Xóa kết quả trích xuất cũ của một CV, dùng khi trích xuất lại hoặc xóa CV.
@@ -141,13 +123,13 @@ def get_current_extraction(
 def read_uploaded_pdf(upload_file: UploadFile) -> bytes:
     if not cv_storage.is_allowed_extension(upload_file.filename):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Chỉ chấp nhận file PDF",
         )
 
     if not cv_storage.is_allowed_content_type(upload_file.content_type):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Định dạng file không hợp lệ, chỉ chấp nhận PDF",
         )
 
@@ -156,7 +138,7 @@ def read_uploaded_pdf(upload_file: UploadFile) -> bytes:
 
     if len(content) > config.CV_MAX_SIZE_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=(
                 f"File vượt quá dung lượng cho phép "
                 f"({config.CV_MAX_SIZE_MB} MB)"
@@ -165,14 +147,14 @@ def read_uploaded_pdf(upload_file: UploadFile) -> bytes:
 
     if not cv_storage.is_allowed_size(len(content)):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="File rỗng, vui lòng chọn file khác",
         )
 
     # Chặn trường hợp đổi tên đuôi file thành .pdf.
     if not cv_storage.looks_like_pdf(content):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Nội dung file không phải PDF",
         )
 
@@ -197,20 +179,18 @@ def upload_cv(
 
     if processing_status == STATUS_ENCRYPTED:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="File PDF đang đặt mật khẩu, không đọc được nội dung",
         )
 
     if processing_status == STATUS_FAILED:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Không đọc được file PDF, file có thể đã hỏng",
         )
 
     # Xóa CV cũ cùng file trên đĩa trước khi lưu CV mới.
-    previous_cv = database_session.scalar(
-        select(CV).where(CV.candidate_profile_id == profile.id)
-    )
+    previous_cv = lookups.find_cv(profile, database_session)
 
     if previous_cv:
         cv_storage.delete_cv_file(previous_cv.file_path)
@@ -277,9 +257,7 @@ def read_cv(
     current_user: Annotated[User, Depends(candidate_required)],
     database_session: Annotated[Session, Depends(get_db)],
 ) -> CV:
-    profile = get_candidate_profile(current_user, database_session)
-
-    return get_current_cv(profile, database_session)
+    return get_own_cv(current_user, database_session)
 
 
 # Tải lại đúng file PDF gốc đã tải lên.
@@ -288,8 +266,7 @@ def download_cv_file(
     current_user: Annotated[User, Depends(candidate_required)],
     database_session: Annotated[Session, Depends(get_db)],
 ) -> FileResponse:
-    profile = get_candidate_profile(current_user, database_session)
-    cv = get_current_cv(profile, database_session)
+    cv = get_own_cv(current_user, database_session)
 
     if not Path(cv.file_path).is_file():
         raise HTTPException(
@@ -313,8 +290,7 @@ def delete_cv(
     current_user: Annotated[User, Depends(candidate_required)],
     database_session: Annotated[Session, Depends(get_db)],
 ) -> Response:
-    profile = get_candidate_profile(current_user, database_session)
-    cv = get_current_cv(profile, database_session)
+    cv = get_own_cv(current_user, database_session)
 
     cv_storage.delete_cv_file(cv.file_path)
     match_service.delete_matches(cv.id, database_session)
@@ -335,8 +311,7 @@ def read_cv_extraction(
     current_user: Annotated[User, Depends(candidate_required)],
     database_session: Annotated[Session, Depends(get_db)],
 ) -> CVExtraction:
-    profile = get_candidate_profile(current_user, database_session)
-    cv = get_current_cv(profile, database_session)
+    cv = get_own_cv(current_user, database_session)
 
     return get_current_extraction(cv, database_session)
 
@@ -350,8 +325,7 @@ def rerun_cv_extraction(
     current_user: Annotated[User, Depends(candidate_required)],
     database_session: Annotated[Session, Depends(get_db)],
 ) -> CVExtraction:
-    profile = get_candidate_profile(current_user, database_session)
-    cv = get_current_cv(profile, database_session)
+    cv = get_own_cv(current_user, database_session)
 
     # Kỹ năng thay đổi thì điểm phù hợp đã lưu không còn đúng nữa.
     match_service.delete_matches(cv.id, database_session)
@@ -401,8 +375,7 @@ def read_cv_classification(
     current_user: Annotated[User, Depends(candidate_required)],
     database_session: Annotated[Session, Depends(get_db)],
 ) -> CVClassificationResponse:
-    profile = get_candidate_profile(current_user, database_session)
-    cv = get_current_cv(profile, database_session)
+    cv = get_own_cv(current_user, database_session)
 
     classification = classification_service.get_classification(
         cv.id,
@@ -427,12 +400,11 @@ def rerun_cv_classification(
     current_user: Annotated[User, Depends(candidate_required)],
     database_session: Annotated[Session, Depends(get_db)],
 ) -> CVClassificationResponse:
-    profile = get_candidate_profile(current_user, database_session)
-    cv = get_current_cv(profile, database_session)
+    cv = get_own_cv(current_user, database_session)
 
     if not industry_classifier.has_enough_text(cv.extracted_text):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="CV có quá ít chữ để phân loại nhóm ngành",
         )
 

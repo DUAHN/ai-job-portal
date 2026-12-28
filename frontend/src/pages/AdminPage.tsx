@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 
 import { roleLabels } from '../auth/AuthContext'
 import { useAuth } from '../auth/useAuth'
-import { apiFetch } from '../lib/api'
+import JobStatusBadge from '../components/JobStatusBadge'
+import { apiFetch, getErrorMessage } from '../lib/api'
 import type { AdminJob, AdminOverview, AdminUser } from '../types'
 
 type AdminTab = 'users' | 'jobs'
@@ -60,9 +61,7 @@ function AdminPage() {
       } catch (error) {
         if (!isCancelled) {
           setErrorMessage(
-            error instanceof Error
-              ? error.message
-              : 'Không thể tải dữ liệu quản trị.',
+            getErrorMessage(error, 'Không thể tải dữ liệu quản trị.'),
           )
         }
       } finally {
@@ -108,9 +107,7 @@ function AdminPage() {
       )
     } catch (error) {
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Không thể thay đổi trạng thái tài khoản.',
+        getErrorMessage(error, 'Không thể thay đổi trạng thái tài khoản.'),
       )
     } finally {
       setUpdatingKey(null)
@@ -148,9 +145,7 @@ function AdminPage() {
       )
     } catch (error) {
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Không thể thay đổi trạng thái tin tuyển dụng.',
+        getErrorMessage(error, 'Không thể thay đổi trạng thái tin tuyển dụng.'),
       )
     } finally {
       setUpdatingKey(null)
@@ -310,15 +305,7 @@ function AdminPage() {
                       {job.application_count}
                     </td>
                     <td className="py-3 pr-4">
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          job.is_active
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {job.is_active ? 'Đang tuyển' : 'Đã tạm dừng'}
-                      </span>
+                      <JobStatusBadge isActive={job.is_active} />
                     </td>
                     <td className="py-3">
                       <button

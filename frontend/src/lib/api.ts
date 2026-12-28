@@ -42,6 +42,38 @@ async function readErrorMessage(response: Response): Promise<string> {
   return 'Đã xảy ra lỗi. Vui lòng thử lại.'
 }
 
+// Thông báo để hiển thị khi một lời gọi API thất bại.
+export function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
+}
+
+// Gọi backend kèm token; lỗi mạng và mã lỗi HTTP đều thành ApiError.
+async function request(
+  path: string,
+  token: string | null | undefined,
+  init: RequestInit & { headers?: Record<string, string> } = {},
+): Promise<Response> {
+  const headers: Record<string, string> = { ...init.headers }
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
+  let response: Response
+
+  try {
+    response = await fetch(`${API_URL}${path}`, { ...init, headers })
+  } catch {
+    throw new ApiError(0, 'Không thể kết nối tới máy chủ.')
+  }
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await readErrorMessage(response))
+  }
+
+  return response
+}
+
 // Gọi API backend và tự động gắn token, header, xử lý lỗi.
 export async function apiFetch<T>(
   path: string,
@@ -55,26 +87,12 @@ export async function apiFetch<T>(
     headers['Content-Type'] = 'application/json'
   }
 
-  if (token) {
-    headers.Authorization = `Bearer ${token}`
-  }
-
-  let response: Response
-
-  try {
-    response = await fetch(`${API_URL}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal,
-    })
-  } catch {
-    throw new ApiError(0, 'Không thể kết nối tới máy chủ.')
-  }
-
-  if (!response.ok) {
-    throw new ApiError(response.status, await readErrorMessage(response))
-  }
+  const response = await request(path, token, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  })
 
   // Các API trả về 204 không có nội dung.
   if (response.status === 204) {
@@ -91,32 +109,13 @@ export async function apiUpload<T>(
   file: File,
   options: { token?: string | null } = {},
 ): Promise<T> {
-  const { token } = options
-
   const formData = new FormData()
   formData.append('file', file)
 
-  const headers: Record<string, string> = {}
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`
-  }
-
-  let response: Response
-
-  try {
-    response = await fetch(`${API_URL}${path}`, {
-      method: 'POST',
-      headers,
-      body: formData,
-    })
-  } catch {
-    throw new ApiError(0, 'Không thể kết nối tới máy chủ.')
-  }
-
-  if (!response.ok) {
-    throw new ApiError(response.status, await readErrorMessage(response))
-  }
+  const response = await request(path, options.token, {
+    method: 'POST',
+    body: formData,
+  })
 
   return (await response.json()) as T
 }
@@ -126,25 +125,7 @@ export async function apiDownload(
   path: string,
   options: { token?: string | null } = {},
 ): Promise<Blob> {
-  const { token } = options
-
-  const headers: Record<string, string> = {}
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`
-  }
-
-  let response: Response
-
-  try {
-    response = await fetch(`${API_URL}${path}`, { headers })
-  } catch {
-    throw new ApiError(0, 'Không thể kết nối tới máy chủ.')
-  }
-
-  if (!response.ok) {
-    throw new ApiError(response.status, await readErrorMessage(response))
-  }
+  const response = await request(path, options.token)
 
   return await response.blob()
 }

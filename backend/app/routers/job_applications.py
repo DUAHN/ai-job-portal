@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import lookups
 from app.database import get_db
 from app.dependencies import candidate_required, employer_required
 from app.models import (
@@ -28,38 +29,25 @@ def get_candidate_profile(
     current_user: User,
     database_session: Session,
 ) -> CandidateProfile:
-    profile = database_session.scalar(
-        select(CandidateProfile).where(
-            CandidateProfile.user_id == current_user.id
-        )
+    return lookups.require_candidate_profile(
+        current_user,
+        database_session,
+        "Cần tạo hồ sơ ứng viên trước khi ứng tuyển",
     )
 
-    if not profile:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Cần tạo hồ sơ ứng viên trước khi ứng tuyển",
-        )
 
-    return profile
-
-
-def get_employer_profile(
-    current_user: User,
+# Đơn ứng tuyển của một ứng viên vào một tin, None nếu chưa ứng tuyển.
+def find_application(
+    profile: CandidateProfile,
+    job_id: int,
     database_session: Session,
-) -> EmployerProfile:
-    profile = database_session.scalar(
-        select(EmployerProfile).where(
-            EmployerProfile.user_id == current_user.id
+) -> JobApplication | None:
+    return database_session.scalar(
+        select(JobApplication).where(
+            JobApplication.candidate_profile_id == profile.id,
+            JobApplication.job_id == job_id,
         )
     )
-
-    if not profile:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Cần tạo hồ sơ nhà tuyển dụng trước",
-        )
-
-    return profile
 
 
 @router.post(
@@ -99,11 +87,10 @@ def apply_to_job(
             detail="Không tìm thấy công việc đang tuyển",
         )
 
-    existing_application = database_session.scalar(
-        select(JobApplication).where(
-            JobApplication.candidate_profile_id == candidate_profile.id,
-            JobApplication.job_id == job_id,
-        )
+    existing_application = find_application(
+        candidate_profile,
+        job_id,
+        database_session,
     )
 
     if existing_application:
@@ -137,11 +124,10 @@ def cancel_application(
         database_session,
     )
 
-    application = database_session.scalar(
-        select(JobApplication).where(
-            JobApplication.candidate_profile_id == candidate_profile.id,
-            JobApplication.job_id == job_id,
-        )
+    application = find_application(
+        candidate_profile,
+        job_id,
+        database_session,
     )
 
     if not application:
@@ -239,23 +225,12 @@ def list_job_applications(
     current_user: Annotated[User, Depends(employer_required)],
     database_session: Annotated[Session, Depends(get_db)],
 ) -> list[EmployerApplicationResponse]:
-    employer_profile = get_employer_profile(
+    employer_profile = lookups.require_employer_profile(
         current_user,
         database_session,
     )
 
-    job = database_session.scalar(
-        select(Job).where(
-            Job.id == job_id,
-            Job.employer_profile_id == employer_profile.id,
-        )
-    )
-
-    if not job:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Không tìm thấy công việc",
-        )
+    job = lookups.require_owned_job(job_id, employer_profile, database_session)
 
     # Ứng viên đang bị khóa tài khoản tạm thời biến mất khỏi danh sách,
     # đơn của họ vẫn còn trong database và hiện lại khi được mở khóa.
@@ -303,7 +278,7 @@ def update_application_status(
     current_user: Annotated[User, Depends(employer_required)],
     database_session: Annotated[Session, Depends(get_db)],
 ) -> JobApplication:
-    employer_profile = get_employer_profile(
+    employer_profile = lookups.require_employer_profile(
         current_user,
         database_session,
     )
