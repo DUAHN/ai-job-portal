@@ -63,7 +63,7 @@ Hệ thống có ba vai trò.
 
 1. Ứng viên tải CV PDF.
 2. PyMuPDF đọc văn bản trong CV.
-3. NLP/LLM trích xuất kỹ năng, học vấn và kinh nghiệm.
+3. Bộ quy tắc và từ điển kỹ năng trích xuất kỹ năng, học vấn và kinh nghiệm.
 4. Hệ thống chuẩn hóa kết quả thành dữ liệu có cấu trúc.
 5. Sentence Transformers tạo biểu diễn ngữ nghĩa cho CV và việc làm.
 6. Hệ thống tính điểm semantic matching và mức độ phù hợp kỹ năng.
@@ -115,8 +115,8 @@ Chưa đặt mục tiêu huấn luyện một LLM riêng.
 
 - PyMuPDF để đọc CV PDF.
 - Sentence Transformers để tạo embedding và so khớp ngữ nghĩa.
-- LLM để hỗ trợ trích xuất, chuẩn hóa và giải thích kết quả.
-- scikit-learn cho thử nghiệm mở rộng nếu còn thời gian.
+- LLM để viết lời giải thích kết quả.
+- scikit-learn để huấn luyện mô hình phân loại ngành của CV và nhóm nghề của tin.
 
 ## 8. Nền tảng dữ liệu
 
@@ -131,6 +131,7 @@ Các bảng đã được thiết kế:
 - `cv_classifications`: nhóm ngành của CV do mô hình phân loại dự đoán.
 - `job_classifications`: nhóm ngành của tin tuyển dụng, dùng để lọc trước khi chấm điểm.
 - `job_embeddings`: vector ngữ nghĩa của tin tuyển dụng, sinh một lần rồi dùng lại khi chấm điểm.
+- `job_skill_sets`: kỹ năng của tin tuyển dụng, đọc một lần rồi dùng lại khi chấm điểm.
 - `job_matches`: điểm phù hợp, kỹ năng khớp, kỹ năng thiếu và lời giải thích.
 
 - `job_applications`: đơn ứng tuyển của ứng viên và trạng thái xét duyệt.

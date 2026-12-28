@@ -115,7 +115,7 @@ CV. Mô hình được học từ bộ dữ liệu công khai, không dùng CV t
 
 | File | Vai trò |
 |---|---|
-| `app/industry_classifier.py` | Nạp file mô hình một lần, dự đoán ngành, độ tin cậy và ba ngành cao nhất |
+| `app/industry_classifier.py` | Nạp file mô hình một lần, dự đoán ngành, độ tin cậy và năm ngành cao nhất (hiển thị ba) |
 | `app/classification_service.py` | Chạy dự đoán cho một CV và lưu vào bảng `cv_classifications` |
 | `app/routers/cvs.py` | Gọi phân loại khi tải CV lên; API `GET` và `POST /candidate/cv/classification` |
 

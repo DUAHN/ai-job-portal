@@ -285,8 +285,8 @@ Mô hình tự huấn luyện đoán CV thuộc ngành nào trong 43 ngành (gom
 |---|---|
 | `label` | Mã ngành, ví dụ `INFORMATION-TECHNOLOGY`; tên tiếng Việt do API trả thêm ở trường `label_name` |
 | `confidence` | Xác suất của ngành được chọn, từ 0 đến 1 |
-| `top_labels` | Ba ngành có xác suất cao nhất, mỗi mục gồm `label` và `confidence` |
-| `model_name` | Tên mô hình, ví dụ `embedding-logreg-v1` |
+| `top_labels` | Năm ngành có xác suất cao nhất (API trả về và giao diện hiện ba ngành đầu), mỗi mục gồm `label` và `confidence` |
+| `model_name` | Tên mô hình, ví dụ `embedding-svm-v1` |
 
 Phân loại chạy ngay khi tải CV lên, sau bước trích xuất. Bước này không làm hỏng
 việc tải CV: chưa có file mô hình, mô hình lỗi hoặc CV dưới 20 từ thì chỉ đơn
@@ -304,7 +304,7 @@ Hệ thống chấm mức độ phù hợp giữa CV của ứng viên và tin t
 |---|---|
 | `semantic_score` | Mức giống nhau về nội dung giữa văn bản CV và văn bản tin, thang 0 đến 100 |
 | `skill_score` | Tỉ lệ kỹ năng tin yêu cầu mà CV đã thể hiện, thang 0 đến 100 |
-| `overall_score` | Điểm tổng hợp, mặc định 60% ngữ nghĩa cộng 40% kỹ năng |
+| `overall_score` | Điểm tổng hợp: 80% ngữ nghĩa cộng 20% kỹ năng theo trọng số đã học trong `models/score_weights.json`; không dùng được file này thì lấy 60% và 40%; tin không nêu kỹ năng thì bằng điểm ngữ nghĩa |
 | `matched_skills` | Kỹ năng tin yêu cầu và CV đã có |
 | `missing_skills` | Kỹ năng tin yêu cầu nhưng CV chưa thể hiện |
 | `explanation` | Lời giải thích do LLM viết, rỗng khi chưa sinh hoặc điểm vừa đổi |
