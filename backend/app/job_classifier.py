@@ -12,7 +12,7 @@ dùng mô hình ngành của CV như trước.
 
 import threading
 
-from app import config, industry_classifier, industry_features
+from app import config, industry_classifier
 
 
 # Phải trùng với MODEL_FORMAT_VERSION trong ml/train_job_classifier.py.
@@ -30,20 +30,6 @@ _classifier: industry_classifier.LoadedClassifier | None = None
 _loaded = False
 
 
-# Kiểm tra file mô hình có dùng được với cấu hình hiện tại không.
-def is_compatible(info: dict) -> bool:
-    if info.get("format_version") != MODEL_FORMAT_VERSION:
-        return False
-
-    if info.get("embedding_model") != industry_features.get_embedding_model_name():
-        return False
-
-    return (
-        info.get("words_per_chunk") == industry_features.WORDS_PER_CHUNK
-        and info.get("max_chunks") == industry_features.MAX_CHUNKS
-    )
-
-
 # Nạp mô hình từ file, trả về None nếu không dùng được.
 # Chỉ thử nạp một lần cho cả vòng đời của tiến trình backend.
 def load_classifier() -> industry_classifier.LoadedClassifier | None:
@@ -59,26 +45,12 @@ def load_classifier() -> industry_classifier.LoadedClassifier | None:
         _loaded = True
         _classifier = None
 
-        if not config.JOB_CLASSIFIER_ENABLED or not config.JOB_MODEL_PATH.is_file():
-            return None
-
-        try:
-            import joblib
-
-            saved = joblib.load(config.JOB_MODEL_PATH)
-            info = dict(saved["info"])
-            pipeline = saved["pipeline"]
-        except Exception:
-            return None
-
-        if not is_compatible(info):
-            return None
-
-        _classifier = industry_classifier.LoadedClassifier(
-            pipeline=pipeline,
-            info=info,
-            name=f"{MODEL_NAME_PREFIX}{info.get('config', 'unknown')}-v{MODEL_FORMAT_VERSION}",
-        )
+        if config.JOB_CLASSIFIER_ENABLED:
+            _classifier = industry_classifier.read_model_file(
+                config.JOB_MODEL_PATH,
+                MODEL_FORMAT_VERSION,
+                MODEL_NAME_PREFIX,
+            )
 
         return _classifier
 
@@ -104,52 +76,17 @@ def is_job_model_name(model_name: str | None) -> bool:
 # Đoán nhóm nghề cho nhiều tin cùng lúc. Kết quả cùng dạng với
 # industry_classifier.classify_texts, nhưng nhãn là mã nhóm nghề.
 def classify_texts(texts: list[str | None]) -> list[dict[str, object] | None]:
-    results: list[dict[str, object] | None] = [None] * len(texts)
-    classifier = load_classifier()
+    if load_classifier() is None:
+        return [None] * len(texts)
 
-    if classifier is None:
-        return results
-
-    positions = [
-        index
-        for index, text in enumerate(texts)
-        if industry_classifier.has_enough_text(text)
-    ]
-
-    if not positions:
-        return results
-
-    vectors = industry_features.embed_documents([texts[index] for index in positions])
-
-    if vectors is None:
-        return results
-
-    for index, result in zip(positions, classify_vectors(vectors)):
-        results[index] = result
-
-    return results
+    return industry_classifier.classify_long_texts(texts, classify_vectors)
 
 
 # Đoán nhóm nghề từ vector đã có sẵn (xem industry_classifier.classify_vectors).
 # Tin dùng chung vector lưu trong job_embeddings với việc chấm điểm.
 def classify_vectors(vectors) -> list[dict[str, object] | None]:
-    classifier = load_classifier()
-
-    if classifier is None or len(vectors) == 0:
-        return [None] * len(vectors)
-
-    try:
-        probabilities = classifier.pipeline.predict_proba(vectors)
-        classes = [str(label) for label in classifier.pipeline.classes_]
-    except Exception:
-        return [None] * len(vectors)
-
-    return [
-        industry_classifier.build_result(
-            row,
-            classes,
-            classifier.name,
-            JOB_TOP_LABEL_COUNT,
-        )
-        for row in probabilities
-    ]
+    return industry_classifier.predict_vectors(
+        load_classifier(),
+        vectors,
+        JOB_TOP_LABEL_COUNT,
+    )

@@ -6,7 +6,13 @@ import CVExtractionCard from '../components/CVExtractionCard'
 import FieldError from '../components/FieldError'
 import JobRecommendationCard from '../components/JobRecommendationCard'
 import { useAuth } from '../auth/useAuth'
-import { ApiError, apiDownload, apiFetch, apiUpload } from '../lib/api'
+import {
+  ApiError,
+  apiDownload,
+  apiFetch,
+  apiUpload,
+  getErrorMessage,
+} from '../lib/api'
 import {
   CV_ACCEPT,
   CV_MAX_SIZE_MB,
@@ -14,25 +20,15 @@ import {
   getCVFileError,
   getCVStatusDisplay,
 } from '../lib/cvFile'
+import { useCVResource } from '../lib/useCVResource'
+import { useRecommendations } from '../lib/useRecommendations'
 import type {
   CandidateCV,
   CVClassification,
   CVExtraction,
-  IndustryFilter,
-  JobRecommendation,
-  JobRecommendationList,
 } from '../types'
 
 // Hiển thị ngày giờ theo định dạng Việt Nam.
-
-// Số việc làm gợi ý mỗi trang.
-const RECOMMENDATION_PAGE_SIZE = 5
-
-// Đường dẫn API gợi ý kèm trang cần xem.
-function buildRecommendationPath(page: number): string {
-  return `/candidate/job-recommendations?page=${page}&page_size=${RECOMMENDATION_PAGE_SIZE}`
-}
-
 function formatDateTime(value: string): string {
   return new Date(value).toLocaleString('vi-VN')
 }
@@ -59,48 +55,23 @@ function CandidateCVPage() {
   // riêng để buộc hai khối trích xuất và gợi ý tải lại dữ liệu mới.
   const [reloadKey, setReloadKey] = useState(0)
 
-  const [extraction, setExtraction] = useState<CVExtraction | null>(null)
-  const [isExtractionLoading, setIsExtractionLoading] = useState(false)
-  const [isRerunning, setIsRerunning] = useState(false)
-  const [extractionError, setExtractionError] = useState('')
-
-  const [classification, setClassification] =
-    useState<CVClassification | null>(null)
-  const [isClassificationLoading, setIsClassificationLoading] =
-    useState(false)
-  const [isReclassifying, setIsReclassifying] = useState(false)
-  const [classificationError, setClassificationError] = useState('')
-
-  const [recommendations, setRecommendations] = useState<JobRecommendation[]>(
-    [],
-  )
-  const [industryFilter, setIndustryFilter] = useState<IndustryFilter | null>(
-    null,
-  )
-  const [isRecommendationLoading, setIsRecommendationLoading] =
-    useState(false)
-  const [isRefreshingRecommendations, setIsRefreshingRecommendations] =
-    useState(false)
-  const [recommendationError, setRecommendationError] = useState('')
-  // Trang đang xem của danh sách gợi ý, gắn với CV đang có (id và reloadKey):
-  // tải CV khác thì tự quay về trang đầu. Kèm thông tin phân trang backend trả về.
-  const [recommendationPageState, setRecommendationPageState] = useState<{
-    cvKey: string
-    page: number
-  }>({ cvKey: '', page: 1 })
-  const [recommendationPaging, setRecommendationPaging] = useState({
-    total: 0,
-    pageSize: RECOMMENDATION_PAGE_SIZE,
-    totalPages: 1,
+  const extraction = useCVResource<CVExtraction>({
+    path: '/candidate/cv/extraction',
+    token,
+    cvId,
+    reloadKey,
+    loadErrorMessage: 'Không thể tải thông tin trích xuất.',
+    rerunErrorMessage: 'Không thể trích xuất lại thông tin.',
   })
-
-  const cvKey = `${cvId}-${reloadKey}`
-  const recommendationPage =
-    recommendationPageState.cvKey === cvKey ? recommendationPageState.page : 1
-
-  function setRecommendationPage(page: number) {
-    setRecommendationPageState({ cvKey, page })
-  }
+  const classification = useCVResource<CVClassification>({
+    path: '/candidate/cv/classification',
+    token,
+    cvId,
+    reloadKey,
+    loadErrorMessage: 'Không thể tải nhóm ngành của CV.',
+    rerunErrorMessage: 'Không thể phân loại nhóm ngành.',
+  })
+  const recommendations = useRecommendations(token, cvId, reloadKey)
 
   useEffect(() => {
     let isCancelled = false
@@ -132,9 +103,7 @@ function CandidateCVPage() {
           setNeedsProfile(true)
         } else {
           setErrorMessage(
-            error instanceof Error
-              ? error.message
-              : 'Không thể tải thông tin CV.',
+            getErrorMessage(error, 'Không thể tải thông tin CV.'),
           )
         }
       } finally {
@@ -150,266 +119,6 @@ function CandidateCVPage() {
       isCancelled = true
     }
   }, [token])
-
-  // Mỗi khi CV thay đổi thì lấy lại kết quả trích xuất tương ứng.
-  useEffect(() => {
-    let isCancelled = false
-
-    async function loadExtraction() {
-      if (!token || !cvId) {
-        return
-      }
-
-      setIsExtractionLoading(true)
-      setExtractionError('')
-
-      try {
-        const data = await apiFetch<CVExtraction>(
-          '/candidate/cv/extraction',
-          { token },
-        )
-
-        if (!isCancelled) {
-          setExtraction(data)
-        }
-      } catch (error) {
-        if (isCancelled) {
-          return
-        }
-
-        setExtraction(null)
-
-        // 404 nghĩa là CV chưa được trích xuất, không phải lỗi.
-        if (!(error instanceof ApiError && error.status === 404)) {
-          setExtractionError(
-            error instanceof Error
-              ? error.message
-              : 'Không thể tải thông tin trích xuất.',
-          )
-        }
-      } finally {
-        if (!isCancelled) {
-          setIsExtractionLoading(false)
-        }
-      }
-    }
-
-    void loadExtraction()
-
-    return () => {
-      isCancelled = true
-    }
-  }, [token, cvId, reloadKey])
-
-  // Mỗi khi CV thay đổi thì lấy lại nhóm ngành đã dự đoán.
-  useEffect(() => {
-    let isCancelled = false
-
-    async function loadClassification() {
-      if (!token || !cvId) {
-        return
-      }
-
-      setIsClassificationLoading(true)
-      setClassificationError('')
-
-      try {
-        const data = await apiFetch<CVClassification>(
-          '/candidate/cv/classification',
-          { token },
-        )
-
-        if (!isCancelled) {
-          setClassification(data)
-        }
-      } catch (error) {
-        if (isCancelled) {
-          return
-        }
-
-        setClassification(null)
-
-        // 404 nghĩa là CV chưa được phân loại, không phải lỗi.
-        if (!(error instanceof ApiError && error.status === 404)) {
-          setClassificationError(
-            error instanceof Error
-              ? error.message
-              : 'Không thể tải nhóm ngành của CV.',
-          )
-        }
-      } finally {
-        if (!isCancelled) {
-          setIsClassificationLoading(false)
-        }
-      }
-    }
-
-    void loadClassification()
-
-    return () => {
-      isCancelled = true
-    }
-  }, [token, cvId, reloadKey])
-
-  // Mỗi khi CV thay đổi thì lấy lại danh sách việc làm gợi ý.
-  useEffect(() => {
-    let isCancelled = false
-
-    async function loadRecommendations() {
-      if (!token || !cvId) {
-        setRecommendations([])
-        return
-      }
-
-      setIsRecommendationLoading(true)
-      setRecommendationError('')
-
-      try {
-        const data = await apiFetch<JobRecommendationList>(
-          buildRecommendationPath(recommendationPage),
-          { token },
-        )
-
-        // Trang đang xem vượt quá số trang (ví dụ vài tin vừa tạm dừng) thì
-        // chuyển về trang cuối còn tin.
-        if (
-          !isCancelled &&
-          data.items.length === 0 &&
-          data.total > 0 &&
-          recommendationPage > data.total_pages
-        ) {
-          setRecommendationPageState({ cvKey, page: data.total_pages })
-          return
-        }
-
-        if (!isCancelled) {
-          setRecommendations(data.items)
-          setIndustryFilter(data.industry_filter)
-          setRecommendationPaging({
-            total: data.total,
-            pageSize: data.page_size,
-            totalPages: data.total_pages,
-          })
-        }
-      } catch (error) {
-        if (isCancelled) {
-          return
-        }
-
-        setRecommendations([])
-        setIndustryFilter(null)
-        setRecommendationError(
-          error instanceof Error
-            ? error.message
-            : 'Không thể tải danh sách việc làm phù hợp.',
-        )
-      } finally {
-        if (!isCancelled) {
-          setIsRecommendationLoading(false)
-        }
-      }
-    }
-
-    void loadRecommendations()
-
-    return () => {
-      isCancelled = true
-    }
-  }, [token, cvId, reloadKey, recommendationPage, cvKey])
-
-  // Lưu danh sách và thông tin phân trang nhận từ backend.
-  function applyRecommendationList(data: JobRecommendationList) {
-    setRecommendations(data.items)
-    setIndustryFilter(data.industry_filter)
-    setRecommendationPaging({
-      total: data.total,
-      pageSize: data.page_size,
-      totalPages: data.total_pages,
-    })
-  }
-
-  // Chấm lại toàn bộ tin đang tuyển với CV hiện tại.
-  async function handleRefreshRecommendations() {
-    if (!token || isRefreshingRecommendations) {
-      return
-    }
-
-    setIsRefreshingRecommendations(true)
-    setRecommendationError('')
-
-    try {
-      // Chấm lại xong thì xem lại từ trang đầu, nơi có các tin điểm cao nhất.
-      const data = await apiFetch<JobRecommendationList>(
-        buildRecommendationPath(1),
-        { method: 'POST', token },
-      )
-
-      applyRecommendationList(data)
-      setRecommendationPage(1)
-    } catch (error) {
-      setRecommendationError(
-        error instanceof Error
-          ? error.message
-          : 'Không thể làm mới danh sách việc làm phù hợp.',
-      )
-    } finally {
-      setIsRefreshingRecommendations(false)
-    }
-  }
-
-  // Yêu cầu backend phân loại lại nhóm ngành cho CV hiện tại.
-  async function handleReclassify() {
-    if (!token || isReclassifying) {
-      return
-    }
-
-    setIsReclassifying(true)
-    setClassificationError('')
-
-    try {
-      const data = await apiFetch<CVClassification>(
-        '/candidate/cv/classification',
-        { method: 'POST', token },
-      )
-
-      setClassification(data)
-    } catch (error) {
-      setClassificationError(
-        error instanceof Error
-          ? error.message
-          : 'Không thể phân loại nhóm ngành.',
-      )
-    } finally {
-      setIsReclassifying(false)
-    }
-  }
-
-  // Yêu cầu backend trích xuất lại cho CV hiện tại.
-  async function handleRerunExtraction() {
-    if (!token || isRerunning) {
-      return
-    }
-
-    setIsRerunning(true)
-    setExtractionError('')
-
-    try {
-      const data = await apiFetch<CVExtraction>('/candidate/cv/extraction', {
-        method: 'POST',
-        token,
-      })
-
-      setExtraction(data)
-    } catch (error) {
-      setExtractionError(
-        error instanceof Error
-          ? error.message
-          : 'Không thể trích xuất lại thông tin.',
-      )
-    } finally {
-      setIsRerunning(false)
-    }
-  }
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null
@@ -473,7 +182,7 @@ function CandidateCVPage() {
         setNeedsProfile(true)
       } else {
         setErrorMessage(
-          error instanceof Error ? error.message : 'Không thể tải CV lên.',
+          getErrorMessage(error, 'Không thể tải CV lên.'),
         )
       }
     } finally {
@@ -500,7 +209,7 @@ function CandidateCVPage() {
       URL.revokeObjectURL(objectUrl)
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : 'Không thể tải file CV.',
+        getErrorMessage(error, 'Không thể tải file CV.'),
       )
     }
   }
@@ -520,18 +229,14 @@ function CandidateCVPage() {
       await apiFetch('/candidate/cv', { method: 'DELETE', token })
 
       setCV(null)
-      setExtraction(null)
-      setExtractionError('')
-      setClassification(null)
-      setClassificationError('')
-      setRecommendations([])
-      setIndustryFilter(null)
-      setRecommendationError('')
+      extraction.reset()
+      classification.reset()
+      recommendations.reset()
       setSuccessMessage('Đã xóa CV.')
       resetFileInput()
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : 'Không thể xóa CV.',
+        getErrorMessage(error, 'Không thể xóa CV.'),
       )
     } finally {
       setIsDeleting(false)
@@ -681,39 +386,39 @@ function CandidateCVPage() {
 
       {cv && (
         <CVExtractionCard
-          extraction={extraction}
-          isLoading={isExtractionLoading}
-          isRerunning={isRerunning}
-          errorMessage={extractionError}
+          extraction={extraction.data}
+          isLoading={extraction.isLoading}
+          isRerunning={extraction.isRerunning}
+          errorMessage={extraction.errorMessage}
           hasText={Boolean(cv.extracted_text)}
-          onRerun={handleRerunExtraction}
+          onRerun={extraction.rerun}
         />
       )}
 
       {cv && (
         <CVClassificationCard
-          classification={classification}
-          isLoading={isClassificationLoading}
-          isRerunning={isReclassifying}
-          errorMessage={classificationError}
+          classification={classification.data}
+          isLoading={classification.isLoading}
+          isRerunning={classification.isRerunning}
+          errorMessage={classification.errorMessage}
           hasText={Boolean(cv.extracted_text)}
-          onRerun={handleReclassify}
+          onRerun={classification.rerun}
         />
       )}
 
       {cv && (
         <JobRecommendationCard
-          recommendations={recommendations}
-          industryFilter={industryFilter}
-          isLoading={isRecommendationLoading}
-          isRefreshing={isRefreshingRecommendations}
-          errorMessage={recommendationError}
-          onRefresh={handleRefreshRecommendations}
-          page={recommendationPage}
-          pageSize={recommendationPaging.pageSize}
-          total={recommendationPaging.total}
-          totalPages={recommendationPaging.totalPages}
-          onPageChange={setRecommendationPage}
+          recommendations={recommendations.recommendations}
+          industryFilter={recommendations.industryFilter}
+          isLoading={recommendations.isLoading}
+          isRefreshing={recommendations.isRefreshing}
+          errorMessage={recommendations.errorMessage}
+          onRefresh={recommendations.refresh}
+          page={recommendations.page}
+          pageSize={recommendations.pageSize}
+          total={recommendations.total}
+          totalPages={recommendations.totalPages}
+          onPageChange={recommendations.setPage}
         />
       )}
     </section>

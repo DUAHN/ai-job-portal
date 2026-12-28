@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import JobMatchCard from '../components/JobMatchCard'
 import MatchExplanation from '../components/MatchExplanation'
 import { useAuth } from '../auth/useAuth'
-import { ApiError, apiFetch } from '../lib/api'
+import { ApiError, apiFetch, getErrorMessage } from '../lib/api'
 import type {
   CandidateApplication,
   JobMatch,
@@ -66,9 +66,7 @@ function JobDetailPage() {
           )
         } else {
           setLoadError(
-            error instanceof Error
-              ? error.message
-              : 'Không thể tải chi tiết việc làm.',
+            getErrorMessage(error, 'Không thể tải chi tiết việc làm.'),
           )
         }
       } finally {
@@ -159,9 +157,7 @@ function JobDetailPage() {
           setNeedsProfileForMatch(true)
         } else {
           setMatchError(
-            error instanceof Error
-              ? error.message
-              : 'Không thể chấm điểm phù hợp.',
+            getErrorMessage(error, 'Không thể chấm điểm phù hợp.'),
           )
         }
       } finally {
@@ -273,7 +269,7 @@ function JobDetailPage() {
       setMatch(data)
     } catch (error) {
       setMatchError(
-        error instanceof Error ? error.message : 'Không thể chấm lại điểm.',
+        getErrorMessage(error, 'Không thể chấm lại điểm.'),
       )
     } finally {
       setIsRerunningMatch(false)
@@ -306,7 +302,7 @@ function JobDetailPage() {
         setApplicationError(error.message)
       } else {
         setApplicationError(
-          error instanceof Error ? error.message : 'Không thể ứng tuyển.',
+          getErrorMessage(error, 'Không thể ứng tuyển.'),
         )
       }
     } finally {

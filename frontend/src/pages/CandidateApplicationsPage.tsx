@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useAuth } from '../auth/useAuth'
-import { ApiError, apiFetch } from '../lib/api'
+import { ApiError, apiFetch, getErrorMessage } from '../lib/api'
 import { getStatusDisplay } from '../lib/applicationStatus'
 import type { CandidateApplication } from '../types'
 
@@ -48,9 +48,7 @@ function CandidateApplicationsPage() {
           setNeedsProfile(true)
         } else {
           setErrorMessage(
-            error instanceof Error
-              ? error.message
-              : 'Không thể tải danh sách ứng tuyển.',
+            getErrorMessage(error, 'Không thể tải danh sách ứng tuyển.'),
           )
         }
       } finally {
@@ -90,7 +88,7 @@ function CandidateApplicationsPage() {
       )
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : 'Không thể hủy ứng tuyển.',
+        getErrorMessage(error, 'Không thể hủy ứng tuyển.'),
       )
     } finally {
       setCancellingJobId(null)

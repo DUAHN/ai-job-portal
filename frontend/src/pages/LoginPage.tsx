@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../auth/useAuth'
 import FieldError from '../components/FieldError'
-import { ApiError } from '../lib/api'
+import { getErrorMessage } from '../lib/api'
 import {
   MINIMUM_PASSWORD_LENGTH,
   collectErrors,
@@ -80,9 +80,7 @@ function LoginPage() {
       navigate(redirectTo, { replace: true })
     } catch (error) {
       setFormError(
-        error instanceof ApiError || error instanceof Error
-          ? error.message
-          : 'Đã xảy ra lỗi. Vui lòng thử lại.',
+        getErrorMessage(error, 'Đã xảy ra lỗi. Vui lòng thử lại.'),
       )
     } finally {
       setIsSubmitting(false)

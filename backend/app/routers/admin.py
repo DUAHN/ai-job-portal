@@ -36,50 +36,19 @@ def read_overview(
     _current_user: Annotated[User, Depends(admin_required)],
     database_session: Annotated[Session, Depends(get_db)],
 ) -> AdminOverviewResponse:
-    def count_users_with_role(role: UserRole) -> int:
-        return (
-            database_session.scalar(
-                select(func.count())
-                .select_from(User)
-                .where(User.role == role.value)
-            )
-            or 0
-        )
+    def count_rows(model, *conditions) -> int:
+        query = select(func.count()).select_from(model).where(*conditions)
 
-    def count_jobs(is_active: bool) -> int:
-        return (
-            database_session.scalar(
-                select(func.count())
-                .select_from(Job)
-                .where(Job.is_active.is_(is_active))
-            )
-            or 0
-        )
-
-    locked_user_count = (
-        database_session.scalar(
-            select(func.count())
-            .select_from(User)
-            .where(User.is_active.is_(False))
-        )
-        or 0
-    )
-
-    application_count = (
-        database_session.scalar(
-            select(func.count()).select_from(JobApplication)
-        )
-        or 0
-    )
+        return database_session.scalar(query) or 0
 
     return AdminOverviewResponse(
-        candidate_count=count_users_with_role(UserRole.CANDIDATE),
-        employer_count=count_users_with_role(UserRole.EMPLOYER),
-        admin_count=count_users_with_role(UserRole.ADMIN),
-        locked_user_count=locked_user_count,
-        active_job_count=count_jobs(True),
-        paused_job_count=count_jobs(False),
-        application_count=application_count,
+        candidate_count=count_rows(User, User.role == UserRole.CANDIDATE.value),
+        employer_count=count_rows(User, User.role == UserRole.EMPLOYER.value),
+        admin_count=count_rows(User, User.role == UserRole.ADMIN.value),
+        locked_user_count=count_rows(User, User.is_active.is_(False)),
+        active_job_count=count_rows(Job, Job.is_active.is_(True)),
+        paused_job_count=count_rows(Job, Job.is_active.is_(False)),
+        application_count=count_rows(JobApplication),
     )
 
 
@@ -135,6 +104,24 @@ def update_user_status(
     return user
 
 
+# Chuyển một tin tuyển dụng thành dữ liệu cho trang quản trị.
+def create_admin_job_response(
+    job: Job,
+    company_name: str,
+    application_count: int,
+) -> AdminJobResponse:
+    return AdminJobResponse(
+        id=job.id,
+        title=job.title,
+        company_name=company_name,
+        location=job.location,
+        employment_type=job.employment_type,
+        is_active=job.is_active,
+        application_count=application_count,
+        created_at=job.created_at,
+    )
+
+
 # Danh sách toàn bộ tin tuyển dụng, gồm cả tin đang tạm dừng.
 @router.get(
     "/jobs",
@@ -171,16 +158,7 @@ def list_jobs(
     ).all()
 
     return [
-        AdminJobResponse(
-            id=job.id,
-            title=job.title,
-            company_name=company_name,
-            location=job.location,
-            employment_type=job.employment_type,
-            is_active=job.is_active,
-            application_count=application_count,
-            created_at=job.created_at,
-        )
+        create_admin_job_response(job, company_name, application_count)
         for job, company_name, application_count in rows
     ]
 
@@ -226,13 +204,4 @@ def update_job_status(
         or 0
     )
 
-    return AdminJobResponse(
-        id=job.id,
-        title=job.title,
-        company_name=company_name,
-        location=job.location,
-        employment_type=job.employment_type,
-        is_active=job.is_active,
-        application_count=application_count,
-        created_at=job.created_at,
-    )
+    return create_admin_job_response(job, company_name, application_count)

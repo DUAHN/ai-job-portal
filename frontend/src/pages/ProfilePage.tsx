@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 
 import { useAuth } from '../auth/useAuth'
 import FieldError from '../components/FieldError'
-import { ApiError, apiFetch } from '../lib/api'
+import { ApiError, apiFetch, getErrorMessage } from '../lib/api'
 import {
   collectErrors,
   fieldClassName,
@@ -75,7 +75,7 @@ function ProfilePage() {
         // 404 nghĩa là chưa có hồ sơ, để form trống cho người dùng tạo mới.
         if (!(error instanceof ApiError && error.status === 404)) {
           setErrorMessage(
-            error instanceof Error ? error.message : 'Không thể tải hồ sơ.',
+            getErrorMessage(error, 'Không thể tải hồ sơ.'),
           )
         }
       } finally {
@@ -139,7 +139,7 @@ function ProfilePage() {
       setSuccessMessage('Đã lưu hồ sơ thành công.')
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : 'Không thể lưu hồ sơ.',
+        getErrorMessage(error, 'Không thể lưu hồ sơ.'),
       )
     } finally {
       setIsSaving(false)
